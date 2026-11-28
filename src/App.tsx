@@ -22,12 +22,18 @@ import {
   Square,
   RefreshCw,
   Settings as SettingsIcon,
-  ShieldAlert
+  ShieldAlert,
+  Chrome,
+  Send,
+  Terminal,
+  CheckCircle2,
+  Cpu
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Memory, MemoryCategory } from "./lib/memoryTypes";
 import { MemoryDashboard } from "./components/MemoryDashboard";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { AudioWaveform } from "./components/AudioWaveform";
 import { MyraaSettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from "./lib/settingsStore";
 import { MyraaWakeWordDetector } from "./lib/wakeWord";
 
@@ -72,8 +78,8 @@ export default function App() {
   }, []);
 
   const captureFrameAndSend = () => {
-    // Permission governance check
-    if (!settings.allowScreenVision) {
+    // Permission governance check using fresh ref
+    if (!settingsRef.current.allowScreenVision) {
       return;
     }
 
@@ -300,30 +306,75 @@ export default function App() {
   useEffect(() => { showSettingsRef.current = showSettings; }, [showSettings]);
   const [emergencyStopped, setEmergencyStopped] = useState<boolean>(false);
 
-  // Sync Emergency Kill Switch state and register Ctrl+Shift+Esc shortcut inside the UI
+  // Live HUD Telemetry: Agent status, Dual Browser Mode, Chrome CDP :9222, DPI
+  const [agentOnline, setAgentOnline] = useState<boolean>(false);
+  const [agentToolCount, setAgentToolCount] = useState<number>(0);
+  const [browserMode, setBrowserMode] = useState<"builtin" | "external">("builtin");
+  const [chromeCdpRunning, setChromeCdpRunning] = useState<boolean>(false);
+  const [dpiScaling, setDpiScaling] = useState<number>(100);
+  const [switchingBrowser, setSwitchingBrowser] = useState<boolean>(false);
+
+  // Text command bar + pending prompt queued while connecting
+  const [commandInput, setCommandInput] = useState<string>("");
+  const pendingPromptRef = useRef<string | null>(null);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setStatusToast(msg);
+    setTimeout(() => setStatusToast((cur) => (cur === msg ? null : cur)), 4200);
+  };
+
+  // Sync Emergency Kill Switch + Live Telemetry & Keyboard Shortcuts
   useEffect(() => {
     let mounted = true;
-    const pollSafety = async () => {
+    const pollTelemetry = async () => {
       try {
-        const res = await fetch("/api/safety/status", { cache: "no-store" });
-        if (res.ok && mounted) {
-          const data = await res.json();
+        const [safRes, ahRes, cdpRes] = await Promise.all([
+          fetch("/api/safety/status", { cache: "no-store" }),
+          fetch("/api/agent-health", { cache: "no-store" }),
+          fetch("/api/browser/cdp-status?port=9222", { cache: "no-store" }),
+        ]);
+        if (!mounted) return;
+        if (safRes.ok) {
+          const data = await safRes.json();
           setEmergencyStopped(Boolean(data.emergency_stopped));
+          if (data.browser_mode === "external" || data.browser_mode === "builtin") {
+            setBrowserMode(data.browser_mode);
+          }
+          if (data.dpi?.scaling_percent) setDpiScaling(data.dpi.scaling_percent);
+        }
+        if (ahRes.ok) {
+          const ah = await ahRes.json();
+          setAgentOnline(Boolean(ah.online));
+          if (ah.tool_count) setAgentToolCount(Number(ah.tool_count));
+        }
+        if (cdpRes.ok) {
+          const cdp = await cdpRes.json();
+          setChromeCdpRunning(Boolean(cdp.running));
         }
       } catch {
         /* non-fatal during boot */
       }
     };
-    pollSafety();
-    const timer = setInterval(pollSafety, 4000);
+    pollTelemetry();
+    const timer = setInterval(pollTelemetry, 4500);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && e.key === "Escape") {
         e.preventDefault();
         void fetch("/api/safety/stop", { method: "POST" })
           .then((r) => r.json())
-          .then((d) => mounted && setEmergencyStopped(Boolean(d.emergency_stopped ?? true)))
+          .then((d) => {
+            if (mounted) {
+              setEmergencyStopped(Boolean(d.emergency_stopped ?? true));
+              showToast("Emergency Kill Switch Activated");
+            }
+          })
           .catch(() => {});
+      } else if (e.key === "Escape") {
+        if (showSettingsRef.current) setShowSettings(false);
+        setShowGuide(false);
+        setShowMemoryDashboard(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -340,12 +391,80 @@ export default function App() {
       const res = await fetch(endpoint, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
-        setEmergencyStopped(Boolean(data.emergency_stopped));
+        const stopped = Boolean(data.emergency_stopped);
+        setEmergencyStopped(stopped);
+        showToast(stopped ? "Emergency Stop Activated" : "Automation Resumed");
       }
     } catch {
       /* ignore */
     }
   };
+
+  const handleSwitchBrowserMode = async (targetMode: "builtin" | "external") => {
+    if (switchingBrowser) return;
+    setSwitchingBrowser(true);
+    try {
+      if (targetMode === "external" && !chromeCdpRunning) {
+        // Auto-launch Chrome CDP on port 9222 first for frictionless UX!
+        showToast("Launching Chrome with Remote Debugging (:9222)...");
+        const launchRes = await fetch("/api/browser/launch-cdp?port=9222", { method: "POST" });
+        if (launchRes.ok) {
+          const lData = await launchRes.json();
+          if (lData.running) setChromeCdpRunning(true);
+        }
+      }
+      const res = await fetch("/api/browser/switch-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: targetMode, port: 9222 }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok !== false && data?.result?.switched !== false) {
+        setBrowserMode(targetMode);
+        showToast(
+          targetMode === "external"
+            ? "Browser connected to External Chrome (:9222)"
+            : "Browser switched to Built-in Chromium"
+        );
+      } else {
+        const err = data?.result?.result || data?.error || "Check Settings -> System -> External Chrome (:9222)";
+        showToast(err);
+      }
+    } catch {
+      showToast("Desktop Agent unreachable — check Settings -> System");
+    } finally {
+      setSwitchingBrowser(false);
+    }
+  };
+
+  const handleSendCommand = async (rawText?: string) => {
+    const prompt = (rawText ?? commandInput).trim();
+    if (!prompt || !sessionRef.current) return;
+    if (!rawText) setCommandInput("");
+
+    if (state === "disconnected") {
+      pendingPromptRef.current = prompt;
+      showToast("Waking MYRAA to run command...");
+      await handleToggleConnection();
+      return;
+    }
+
+    const sent = sessionRef.current.sendTextMessage(prompt);
+    if (!sent) {
+      pendingPromptRef.current = prompt;
+    }
+  };
+
+  // Flush queued text prompt automatically once live connection settles
+  useEffect(() => {
+    if ((state === "listening" || state === "speaking") && pendingPromptRef.current && sessionRef.current) {
+      const queued = pendingPromptRef.current;
+      pendingPromptRef.current = null;
+      setTimeout(() => {
+        sessionRef.current?.sendTextMessage(queued);
+      }, 350);
+    }
+  }, [state]);
 
   // V2: Wake word detector instance (Web Speech API, lives for the app lifetime)
   const wakeDetectorRef = useRef<MyraaWakeWordDetector | null>(null);
@@ -620,17 +739,17 @@ export default function App() {
   return (
     <div
       id="myraa-holographic-desktop"
-      className={`relative w-full h-screen overflow-hidden bg-[#020205] text-white ${getAmbientStyles()} theme-transition flex flex-col justify-between p-6 sm:p-10 select-none`}
+      className={`relative w-full h-screen overflow-hidden bg-[#030308] bg-gradient-to-br ${getAmbientStyles()} text-white theme-transition flex flex-col justify-between p-4 sm:p-7 select-none`}
     >
-      {/* Ambient Background Gradients matching Frosted Glass theme */}
-      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-purple-900/15 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-cyan-900/15 rounded-full blur-[150px] pointer-events-none" />
-      <div className="absolute top-[20%] right-[10%] w-[300px] h-[300px] bg-indigo-800/10 rounded-full blur-[100px] pointer-events-none" />
+      {/* Ambient Background Gradients */}
+      <div className="absolute top-[-12%] left-[-10%] w-[520px] h-[520px] bg-purple-900/15 rounded-full blur-[130px] pointer-events-none" />
+      <div className="absolute bottom-[-12%] right-[-10%] w-[620px] h-[620px] bg-cyan-900/15 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute top-[22%] right-[12%] w-[320px] h-[320px] bg-indigo-800/10 rounded-full blur-[110px] pointer-events-none" />
 
-      {/* Decorative grid pattern background */}
-      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.012)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.012)_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none opacity-40" />
+      {/* Subtle Tactical Grid Overlay */}
+      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:36px_36px] pointer-events-none opacity-40" />
 
-      {/* FULL VIEWPORT HOLOGRAPHIC STAGE: Myraa materializes across the entire screen */}
+      {/* FULL VIEWPORT HOLOGRAPHIC STAGE */}
       <div className="absolute inset-0 z-0 pointer-events-none select-none">
         <MyraaCoreVisualizer
           session={sessionRef.current}
@@ -641,86 +760,197 @@ export default function App() {
         />
       </div>
 
-      {/* HEADER SECTION - Minimalist typography */}
-      <header className="relative z-30 flex items-center justify-between w-full max-w-5xl mx-auto select-none">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold tracking-[0.4em] text-white/50 uppercase font-sans">
-            Myraa
-          </span>
-          <div className={`w-1.5 h-1.5 rounded-full ${
-            state === "listening" || state === "speaking" 
-              ? "bg-cyan-400" 
-              : "bg-white/10"
-          }`} />
+      {/* HEADER HUD BAR — Accessible frosted glass bar with live telemetry & 1-click dual browser control */}
+      <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl border border-white/10 bg-[#070812]/70 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.45)] select-none">
+        <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`w-2 h-2 rounded-full transition-colors ${
+                state === "speaking"
+                  ? "bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.9)]"
+                  : state === "listening"
+                  ? "bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.9)] animate-pulse"
+                  : state === "connecting"
+                  ? "bg-amber-400 animate-ping"
+                  : "bg-slate-500"
+              }`}
+            />
+            <span className="text-sm font-semibold tracking-[0.35em] text-white uppercase font-display">
+              MYRAA
+            </span>
+          </div>
+
+          {/* Agent Status Pill */}
+          <button
+            type="button"
+            onClick={() => setShowSettings(true)}
+            aria-label={agentOnline ? `Desktop agent online with ${agentToolCount} tools` : "Desktop agent offline"}
+            className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-mono text-slate-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer"
+            title="View Agent & System Diagnostics"
+          >
+            <Cpu size={12} className={agentOnline ? "text-emerald-400" : "text-rose-400"} />
+            <span>{agentOnline ? `${agentToolCount} Tools · DPI ${dpiScaling}%` : "Agent Booting…"}</span>
+          </button>
+
+          {/* Dual Browser Quick-Switch Pill */}
+          <div
+            role="group"
+            aria-label="Browser Automation Mode"
+            className="hidden lg:flex items-center p-0.5 rounded-full border border-white/10 bg-black/40"
+          >
+            <button
+              type="button"
+              disabled={switchingBrowser}
+              onClick={() => handleSwitchBrowserMode("builtin")}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-mono transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+                browserMode === "builtin"
+                  ? "bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+              title="Use isolated MYRAA Built-in Chromium"
+            >
+              Built-in
+            </button>
+            <button
+              type="button"
+              disabled={switchingBrowser}
+              onClick={() => handleSwitchBrowserMode("external")}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-mono flex items-center gap-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+                browserMode === "external"
+                  ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+              title="Attach to your real Google Chrome on CDP port 9222"
+            >
+              <Chrome size={11} />
+              <span>Chrome :9222</span>
+              {chromeCdpRunning && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-5">
-          {/* Faint utilities hidden in margin */}
+        {/* Utility Navigation Bar */}
+        <nav className="flex items-center gap-2 sm:gap-2.5" aria-label="Primary Controls">
           <button
+            type="button"
             onClick={() => setShowGuide(!showGuide)}
-            className="flex items-center gap-1 opacity-25 hover:opacity-100 text-white transition text-xs font-mono tracking-widest cursor-pointer"
-            title="Sway Themes and Info"
+            aria-label="Toggle Quick Prompts and Themes"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+              showGuide
+                ? "border-indigo-400/50 bg-indigo-500/15 text-indigo-200"
+                : "border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-200"
+            }`}
           >
-            <Compass size={14} />
+            <Compass size={14} className="text-indigo-300" />
             <span className="hidden sm:inline">TOPICS</span>
           </button>
-          
-          <button 
+
+          <button
+            type="button"
             onClick={() => setShowMemoryDashboard(!showMemoryDashboard)}
-            className="flex items-center gap-1 opacity-25 hover:opacity-100 text-white transition text-xs font-mono tracking-widest cursor-pointer"
-            title="Recollections Database"
+            aria-label={`Open Recalls Memory Core (${memories.length} memories)`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+              showMemoryDashboard
+                ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-200"
+                : "border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-200"
+            }`}
           >
-            <Brain size={14} />
+            <Brain size={14} className="text-cyan-300" />
             <span className="hidden sm:inline">RECALLS</span>
+            {memories.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-md bg-white/10 text-[10px] text-cyan-300 font-bold">
+                {memories.length}
+              </span>
+            )}
           </button>
 
-          {/* Real-time screen sharing toggler button inside Myraa glass style header */}
-          <button 
+          <button
+            type="button"
             onClick={isScreenSharing ? stopScreenSharing : startScreenSharing}
-            className={`flex items-center gap-1.5 transition text-xs font-mono tracking-widest cursor-pointer ${
-              isScreenSharing 
-                ? "text-cyan-400 opacity-100 font-semibold" 
-                : "opacity-25 hover:opacity-100 text-white"
+            aria-label={isScreenSharing ? "Stop Screen Sharing" : "Share Screen with MYRAA"}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
+              isScreenSharing
+                ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200 font-semibold"
+                : "border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-200"
             }`}
-            title="Share Screen with Myraa"
           >
-            <Monitor size={14} className={isScreenSharing && !isScreenSharingPaused ? "animate-pulse text-cyan-400" : ""} />
-            <span>{isScreenSharing ? "SHARING" : "SHARE SCREEN"}</span>
+            <Monitor size={14} className={isScreenSharing && !isScreenSharingPaused ? "animate-pulse text-cyan-300" : "text-slate-300"} />
+            <span className="hidden md:inline">{isScreenSharing ? "SHARING" : "SCREEN"}</span>
           </button>
 
-          {/* Emergency Kill Switch trigger (Ctrl+Shift+Esc) */}
+          {/* Emergency Kill Switch */}
           <button
+            type="button"
             onClick={handleToggleKillSwitch}
-            aria-label={emergencyStopped ? "Resume automation after Emergency Stop" : "Emergency Stop Automation (Kill Switch)"}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] font-mono tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 cursor-pointer ${
+            aria-label={emergencyStopped ? "Resume automation after Emergency Stop" : "Emergency Stop Automation Kill Switch"}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 cursor-pointer ${
               emergencyStopped
-                ? "border-rose-400 bg-rose-500/20 text-rose-200 animate-pulse"
-                : "border-white/10 bg-white/5 opacity-60 hover:opacity-100 hover:border-rose-400/40 hover:text-rose-300 text-slate-300"
+                ? "border-rose-400 bg-rose-500/25 text-rose-100 font-bold animate-pulse"
+                : "border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200"
             }`}
-            title="Emergency Stop Kill Switch (Ctrl+Shift+Esc or mouse top-left corner)"
+            title="Emergency Kill Switch (Ctrl+Shift+Esc or move mouse to top-left corner)"
           >
-            <ShieldAlert size={13} className={emergencyStopped ? "text-rose-300" : ""} />
-            <span className="hidden sm:inline">{emergencyStopped ? "STOPPED (RESUME)" : "KILL SWITCH"}</span>
+            <ShieldAlert size={14} className="text-rose-300" />
+            <span className="hidden sm:inline">{emergencyStopped ? "STOPPED" : "KILL"}</span>
           </button>
 
-          {/* V2: Settings toggler button — matches existing faint-to-hover header style */}
           <button
+            type="button"
             onClick={() => setShowSettings(!showSettings)}
-            className={`flex items-center gap-1.5 transition text-xs font-mono tracking-widest cursor-pointer ${
+            aria-label="Open MYRAA Configuration and Permissions"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
               showSettings
-                ? "text-cyan-400 opacity-100 font-semibold"
-                : "opacity-25 hover:opacity-100 text-white"
+                ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-200 font-semibold"
+                : "border-white/10 bg-white/[0.04] hover:bg-white/[0.1] text-slate-200"
             }`}
-            title="Myraa Configuration"
           >
             <SettingsIcon size={14} className={showSettings ? "animate-spin [animation-duration:6s]" : ""} />
-            <span>SETTINGS</span>
+            <span className="hidden sm:inline">SETTINGS</span>
           </button>
-        </div>
+        </nav>
       </header>
 
+      {/* Emergency Stop Active Banner & Live Action Toast */}
+      <AnimatePresence>
+        {emergencyStopped && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            role="alert"
+            className="relative z-30 mx-auto mt-3 px-4 py-2.5 rounded-xl border border-rose-400/50 bg-rose-950/80 backdrop-blur-xl flex items-center gap-3 shadow-lg max-w-xl"
+          >
+            <ShieldAlert size={18} className="text-rose-300 shrink-0" />
+            <span className="text-xs font-mono text-rose-100">
+              EMERGENCY KILL SWITCH ACTIVE — OS &amp; Browser automation paused.
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleKillSwitch}
+              className="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-xs font-mono text-emerald-200 font-semibold transition cursor-pointer shrink-0"
+            >
+              Resume
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {statusToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="fixed top-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full border border-cyan-400/30 bg-[#080a16]/90 backdrop-blur-xl text-xs font-mono text-cyan-200 flex items-center gap-2 shadow-xl pointer-events-none"
+          >
+            <CheckCircle2 size={13} className="text-cyan-400" />
+            <span>{statusToast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* CORE AVATAR AND VISUALS */}
-      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-between py-6">
+      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-between py-4">
         
         {/* Holographic Projection Screen Widget (if website opened) */}
         <AnimatePresence>
@@ -730,28 +960,31 @@ export default function App() {
                 initial={{ opacity: 0, y: -20, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -20, scale: 0.95 }}
-                className="flex items-center justify-between gap-4 p-3.5 rounded-2xl border border-indigo-500/20 bg-indigo-950/45 backdrop-blur-xl shadow-lg w-full max-w-md"
+                className="flex items-center justify-between gap-4 p-3.5 rounded-2xl border border-indigo-500/25 bg-indigo-950/60 backdrop-blur-xl shadow-lg w-full max-w-md"
               >
                 <div className="flex items-center gap-3 overflow-hidden text-left">
                   <div className="p-2 ml-1 rounded-xl bg-indigo-500/20 text-indigo-300">
                     <Globe size={18} />
                   </div>
                   <div className="overflow-hidden">
-                    <h4 className="text-xs font-bold font-mono tracking-wide text-indigo-200 uppercase">Holographic Projection Broadcast</h4>
-                    <p className="text-xs text-indigo-400 truncate max-w-[200px]">{activeProjectorUrl}</p>
+                    <h4 className="text-xs font-bold font-mono tracking-wide text-indigo-200 uppercase">Holographic Projection</h4>
+                    <p className="text-xs text-indigo-300 truncate max-w-[200px]">{activeProjectorUrl}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
                     onClick={() => setActiveProjectorUrl(activeProjectorUrl)}
-                    className="p-2 rounded-xl bg-indigo-500 text-white hover:bg-indigo-400 transition"
+                    className="p-2 rounded-xl bg-indigo-500 text-white hover:bg-indigo-400 transition cursor-pointer"
                     title="View Frame"
                   >
                     <Maximize2 size={14} />
                   </button>
                   <button
+                    type="button"
                     onClick={() => setActiveProjectorUrl(null)}
-                    className="p-2 rounded-xl hover:bg-white/5 text-slate-400 hover:text-white transition"
+                    className="p-2 rounded-xl hover:bg-white/5 text-slate-300 hover:text-white transition cursor-pointer"
+                    aria-label="Close projection widget"
                   >
                     <X size={14} />
                   </button>
@@ -761,53 +994,56 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Space Spacer to avoid head area */}
-        <div className="h-10 sm:h-20" />
+        <div className="h-6 sm:h-12" />
 
-        {/* Cinematic dialogue layer overlay - Smooth, delicate text transitions with soft focus blur */}
-        <div id="cinematic-subtitles" className="w-full max-w-3xl flex flex-col items-center justify-center text-center px-6 relative z-25 mt-auto mb-6 pointer-events-none min-h-[6rem]">
+        {/* Live Subtitle & Dialogue HUD with legible dark scrim */}
+        <div id="cinematic-subtitles" className="w-full max-w-2xl flex flex-col items-center justify-center text-center px-4 relative z-25 mt-auto mb-3 pointer-events-none min-h-[4.5rem]">
           <AnimatePresence mode="wait">
             {(() => {
-              const textType = modelCaption 
-                ? "model" 
-                : userCaption 
-                  ? "user" 
-                  : "status";
+              const textType = modelCaption
+                ? "model"
+                : userCaption
+                ? "user"
+                : "status";
 
-              const activeText = modelCaption 
-                ? modelCaption 
-                : userCaption 
-                  ? userCaption 
-                  : state === "listening" 
-                    ? "I am listening. Speak freely..." 
-                    : state === "connecting" 
-                      ? "Materializing presence links..." 
-                      : "Connect memory core to awaken my voice.";
+              const activeText = modelCaption
+                ? modelCaption
+                : userCaption
+                ? userCaption
+                : state === "listening"
+                ? "Listening carefully — speak or type any command below"
+                : state === "connecting"
+                ? "Linking Gemini Live Core & Desktop Agent…"
+                : "Click the Power button to start voice call — or type a command below";
 
               return (
                 <motion.div
-                  key={textType}
-                  initial={{ opacity: 0, y: 15, filter: "blur(6px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -15, filter: "blur(6px)" }}
-                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col items-center justify-center w-full"
+                  key={textType + state}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.3 }}
+                  className={`flex flex-col items-center justify-center px-5 py-2.5 rounded-2xl ${
+                    textType === "status"
+                      ? "bg-[#05060d]/45 border border-white/5 backdrop-blur-md"
+                      : "bg-[#060813]/75 border border-white/15 backdrop-blur-xl shadow-2xl"
+                  }`}
                 >
                   {textType === "model" && (
-                    <h2 className="text-xl sm:text-2xl font-light text-white leading-relaxed tracking-wide font-display max-w-2xl drop-shadow-[0_2px_20px_rgba(0,0,0,0.9)]">
+                    <h2 className="text-base sm:text-xl font-normal text-white leading-relaxed tracking-wide font-display max-w-2xl">
                       {activeText}
                     </h2>
                   )}
 
                   {textType === "user" && (
-                    <p className="text-cyan-300 font-mono text-sm sm:text-base tracking-wider flex items-center justify-center gap-2 drop-shadow-[0_1px_10px_rgba(0,0,0,0.85)] font-medium">
+                    <p className="text-cyan-200 font-mono text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 font-medium">
                       <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                       <span>&ldquo;{activeText}&rdquo;</span>
                     </p>
                   )}
 
                   {textType === "status" && (
-                    <span className="text-xs sm:text-sm uppercase tracking-[0.3em] font-medium text-white/30 font-sans tracking-widest drop-shadow-[0_1px_4px_rgba(0, 0, 0, 0.5)]">
+                    <span className="text-[11px] sm:text-xs tracking-[0.18em] uppercase font-mono text-slate-300/80">
                       {activeText}
                     </span>
                   )}
@@ -817,39 +1053,81 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-        {/* Interactive suggestions prompt guide */}
+        {/* Interactive Suggestions & Theme Launcher Card */}
         <AnimatePresence>
           {showGuide && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="mt-6 p-5 rounded-2xl border border-white/10 bg-slate-900/85 backdrop-blur-2xl max-w-md text-left w-full absolute z-40 shadow-2xl"
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              className="mt-4 p-5 rounded-2xl border border-white/15 bg-[#070914]/95 backdrop-blur-2xl max-w-md text-left w-full absolute z-40 shadow-2xl"
             >
               <div className="flex items-center justify-between mb-3 text-white">
-                <div className="flex items-center gap-1.5 font-display text-sm font-bold tracking-wide">
+                <div className="flex items-center gap-2 font-display text-sm font-semibold tracking-wide">
                   <Compass size={16} className="text-indigo-400" />
-                  <span>PLAYFUL CORE SUGGESTIONS</span>
+                  <span>QUICK COMMANDS &amp; THEMES</span>
                 </div>
-                <button 
+                <button
+                  type="button"
                   onClick={() => setShowGuide(false)}
-                  className="text-slate-400 hover:text-white transition"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                  aria-label="Close quick commands panel"
                 >
-                  <X size={14} />
+                  <X size={15} />
                 </button>
               </div>
-              <p className="text-xs text-slate-400 mb-4 font-mono leading-relaxed">
-                Myraa is equipped with dynamic visual modules and standard text browser projectors. Here are clever triggers to try speaking aloud:
+              <p className="text-xs text-slate-300 mb-3.5 font-sans leading-relaxed">
+                Click any prompt below to test MYRAA right away, or choose an ambient core theme:
               </p>
-              <div className="space-y-2 text-xs font-serif italic text-indigo-300">
-                <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition cursor-pointer font-sans normal-case text-slate-200">
-                  ⚡ &quot;Myraa, change atmosphere of your core to crimson&quot; <span className="text-[10px] font-mono text-indigo-400 block mt-0.5 font-medium">Shifts theme color background</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition cursor-pointer font-sans normal-case text-slate-200">
-                  ⚡ &quot;Open youtube.com on my screen please&quot; <span className="text-[10px] font-mono text-indigo-400 block mt-0.5 font-medium">Invokes browser projector panel</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 transition cursor-pointer font-sans normal-case text-slate-200">
-                  ⚡ &quot;Tell me a witty joke and change background to gold&quot; <span className="text-[10px] font-mono text-indigo-400 block mt-0.5 font-medium">Combines tools & voice</span>
+              <div className="space-y-2 text-xs">
+                {[
+                  {
+                    cmd: "Open external Chrome mode on port 9222 and go to youtube.com",
+                    desc: "Dual Browser CDP Control",
+                  },
+                  {
+                    cmd: "Take a screen capture and tell me what is open right now",
+                    desc: "DPI-Aware Vision + mss",
+                  },
+                  {
+                    cmd: "Scaffold a custom AI sentiment model project in Documents",
+                    desc: "Conversational AI Model Builder",
+                  },
+                ].map((item) => (
+                  <button
+                    key={item.cmd}
+                    type="button"
+                    onClick={() => {
+                      setShowGuide(false);
+                      void handleSendCommand(item.cmd);
+                    }}
+                    className="w-full text-left p-2.5 rounded-xl bg-white/[0.04] border border-white/10 hover:bg-cyan-500/10 hover:border-cyan-400/35 transition cursor-pointer"
+                  >
+                    <div className="text-slate-100 font-medium">&ldquo;{item.cmd}&rdquo;</div>
+                    <span className="text-[11px] font-mono text-cyan-300/90 block mt-0.5">{item.desc}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-white/10">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 block mb-2">
+                  Ambient Aura Theme
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {["charcoal", "violet", "crimson", "emerald", "celestial", "gold", "rose"].map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => setThemeColor(col)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono capitalize border transition cursor-pointer ${
+                        themeColor === col
+                          ? "border-cyan-400 bg-cyan-500/20 text-white font-semibold"
+                          : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {col}
+                    </button>
+                  ))}
                 </div>
               </div>
             </motion.div>
@@ -863,17 +1141,18 @@ export default function App() {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 15 }}
-              className="mt-6 flex items-start gap-3 p-4 rounded-2xl border border-rose-500/20 bg-rose-950/40 backdrop-blur-xl max-w-md w-full text-left"
+              className="mt-4 flex items-start gap-3 p-4 rounded-2xl border border-rose-500/30 bg-rose-950/60 backdrop-blur-xl max-w-md w-full text-left z-30"
             >
               <CircleAlert className="text-rose-400 shrink-0 mt-0.5" size={18} />
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-widest text-rose-300 font-mono">Core Error Protocol</h4>
-                <p className="text-xs text-rose-200 mt-1 leading-relaxed">{errorText}</p>
+              <div className="flex-1">
+                <h4 className="text-xs font-bold uppercase tracking-widest text-rose-200 font-mono">Connection Alert</h4>
+                <p className="text-xs text-rose-100/90 mt-1 leading-relaxed">{errorText}</p>
                 <button
+                  type="button"
                   onClick={() => setErrorText(null)}
-                  className="mt-2 text-[10px] font-bold text-rose-400 underline font-mono uppercase"
+                  className="mt-2 text-xs font-semibold text-rose-300 hover:text-white underline font-mono uppercase cursor-pointer"
                 >
-                  Dismiss Code
+                  Dismiss
                 </button>
               </div>
             </motion.div>
@@ -882,73 +1161,91 @@ export default function App() {
 
       </main>
 
-      {/* FOOTER INTERFACE WITH WAVEFORM AND CONTROLS */}
-      <footer className="relative z-10 w-full max-w-2xl mx-auto flex flex-col items-center gap-5 mt-auto">
+      {/* FOOTER COMMAND & VOICE CONSOLE DECK */}
+      <footer className="relative z-20 w-full max-w-3xl mx-auto flex flex-col items-center gap-3 mt-auto">
         
-        {/* Dynamic Minimalist Waveform Visualizer */}
-        <div className="flex items-center justify-center gap-1 h-8 w-44">
-          {[12, 28, 16, 32, 20, 8].map((baseHeight, idx) => {
-            let heightFactor = 0.35;
-            if (state === "speaking") {
-              heightFactor = 0.35 + Math.sin(Date.now() * 0.02 + idx * 0.9) * 0.65;
-            } else if (state === "listening") {
-              heightFactor = 0.2 + Math.sin(Date.now() * 0.01 + idx * 0.5) * 0.4;
-            } else {
-              heightFactor = idx % 2 === 0 ? 0.25 : 0.12;
-            }
-            const calculatedHeight = Math.max(3, baseHeight * heightFactor);
+        {/* Real 60fps Audio-Reactive FFT Waveform */}
+        <AudioWaveform session={sessionRef.current} state={state} themeColor={themeColor} />
 
-            return (
-              <div
-                key={idx}
-                className={`w-0.5 rounded-full transition-all duration-300 ${
-                  state === "speaking" ? "bg-purple-400" : state === "listening" ? "bg-cyan-400" : "bg-white/10"
-                }`}
-                style={{ height: `${calculatedHeight}px` }}
-              />
-            );
-          })}
-        </div>
-
-        {/* Glossy Beautiful Primary Connector Core Node */}
-        <div className="flex items-center justify-center relative mb-4">
-          <button 
-            onClick={handleToggleConnection}
-            className={`w-20 h-20 rounded-full flex items-center justify-center transition-all duration-500 cursor-pointer ${
-              state === "disconnected"
-                ? "bg-white/10 hover:bg-white/15 border border-white/15 text-white shadow-[0_0_20px_rgba(255,255,255,0.02)] hover:scale-105 active:scale-95"
-                : state === "listening"
-                ? "bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/80 text-cyan-200 shadow-[0_0_35px_rgba(34,211,238,0.3)] animate-pulse scale-105"
-                : state === "speaking"
-                ? "bg-purple-500/90 hover:bg-purple-600 border border-purple-400/95 text-white shadow-[0_0_35px_rgba(168,85,247,0.4)] scale-105"
-                : "bg-amber-600 border border-amber-300 text-white animate-spin"
-            }`}
-            title={state === "disconnected" ? "Awake Myraa" : "Sleep core"}
-          >
-            {state === "disconnected" ? (
-              <Power className="opacity-80" size={24} />
-            ) : state === "connecting" ? (
-              <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : state === "listening" ? (
-              <Mic size={24} className="text-cyan-200" />
-            ) : (
-              <Volume2 size={24} className="text-white" />
-            )}
-          </button>
-
-          {/* Quiet Reset Projection Anchor */}
-          {(activeProjectorUrl || errorText) && (
-            <button 
-              onClick={() => {
-                if (activeProjectorUrl) setActiveProjectorUrl(null);
-                setErrorText(null);
-              }}
-              className="absolute right-[-60px] p-2 rounded-full hover:bg-white/5 text-slate-400 hover:text-white transition duration-150 cursor-pointer"
-              title="Reset Screen Broadcasts"
+        {/* Ergonomic Control Deck: Text Command Bar + Call Orb + Quick Actions */}
+        <div className="w-full flex flex-col items-center gap-3">
+          <div className="w-full flex items-center gap-3 px-3 py-2 rounded-2xl border border-white/15 bg-[#080a16]/85 backdrop-blur-2xl shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
+            {/* Primary Voice Orb Button */}
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={handleToggleConnection}
+              aria-label={state === "disconnected" ? "Connect Voice Session with MYRAA" : "Disconnect Voice Session"}
+              className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                state === "disconnected"
+                  ? "bg-white/10 hover:bg-cyan-500/20 border border-white/15 text-white"
+                  : state === "listening"
+                  ? "bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-[0_0_20px_rgba(34,211,238,0.35)]"
+                  : state === "speaking"
+                  ? "bg-purple-500/80 border border-purple-300 text-white shadow-[0_0_24px_rgba(168,85,247,0.45)]"
+                  : "bg-amber-500/80 border border-amber-300 text-white"
+              }`}
+              title={state === "disconnected" ? "Start Voice Call" : "End Voice Call"}
             >
-              <X size={16} />
-            </button>
-          )}
+              {state === "disconnected" ? (
+                <Power size={20} />
+              ) : state === "connecting" ? (
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : state === "listening" ? (
+                <Mic size={20} className="text-cyan-200" />
+              ) : (
+                <Volume2 size={20} className="text-white" />
+              )}
+            </motion.button>
+
+            {/* Silent Text Command Input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSendCommand();
+              }}
+              className="flex-1 flex items-center gap-2"
+            >
+              <Terminal size={14} className="text-slate-400 hidden sm:block shrink-0" />
+              <input
+                type="text"
+                value={commandInput}
+                onChange={(e) => setCommandInput(e.target.value)}
+                placeholder="Type a command for MYRAA (e.g. 'Open chrome and search AI news')…"
+                aria-label="Send text command to MYRAA"
+                className="w-full bg-transparent text-xs sm:text-sm text-white placeholder-slate-400 font-sans focus:outline-none py-1.5"
+              />
+              <button
+                type="submit"
+                disabled={!commandInput.trim()}
+                aria-label="Send command"
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:brightness-110 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-mono font-semibold text-white flex items-center gap-1.5 transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              >
+                <Send size={13} />
+                <span className="hidden sm:inline">RUN</span>
+              </button>
+            </form>
+          </div>
+
+          {/* Subtle Quick-Trigger Chips */}
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono">
+            {[
+              { label: "Switch Chrome :9222", action: () => handleSwitchBrowserMode("external") },
+              { label: "Open Built-in Browser", action: () => handleSwitchBrowserMode("builtin") },
+              { label: "Inspect Screen", action: () => handleSendCommand("Look at my screen and explain what is visible.") },
+              { label: "Build AI Model", action: () => handleSendCommand("Help me scaffold and train a new AI model project.") },
+            ].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={chip.action}
+                className="px-3 py-1 rounded-full border border-white/10 bg-white/[0.03] hover:bg-white/[0.09] hover:border-cyan-400/35 text-slate-300 hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
         </div>
 
       </footer>

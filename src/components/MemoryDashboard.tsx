@@ -12,7 +12,8 @@ import {
   Users, 
   Flame, 
   Sparkles,
-  RefreshCw
+  RefreshCw,
+  Info
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -138,16 +139,19 @@ export function MemoryDashboard({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/60 z-40 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/70 z-40 backdrop-blur-sm"
           />
 
           {/* Slide-over Container */}
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Myraa Memory Core"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="absolute inset-y-0 right-0 w-full max-w-lg bg-[#020206]/95 border-l border-white/15 backdrop-blur-2xl z-50 flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.8)]"
+            transition={{ type: "spring", damping: 30, stiffness: 320 }}
+            className="absolute inset-y-0 right-0 w-full max-w-lg bg-[#04060e]/95 border-l border-white/15 backdrop-blur-2xl z-50 flex flex-col shadow-[0_0_60px_rgba(0,0,0,0.85)]"
           >
             {/* Header */}
             <div className="p-6 border-b border-white/10 flex items-center justify-between">
@@ -156,32 +160,36 @@ export function MemoryDashboard({
                   <Brain size={22} className="animate-pulse" />
                 </div>
                 <div>
-                  <h3 className="font-display font-medium text-lg tracking-tight text-white flex items-center gap-2">
+                  <h3 className="font-display font-semibold text-lg tracking-tight text-white flex items-center gap-2">
                     Myraa Memory Core
                     <Sparkles size={14} className="text-cyan-400" />
                   </h3>
-                  <p className="text-[10px] font-mono uppercase tracking-widest text-slate-400 mt-0.5">
+                  <p className="text-[11px] font-mono uppercase tracking-widest text-slate-300 mt-0.5">
                     Persistent recollect files ({memories.length})
                   </p>
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close memory core"
                 onClick={onClose}
-                className="p-2 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer"
+                className="p-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Quick stats & action row */}
-            <div className="px-6 py-4 bg-white/5 border-b border-white/5 flex items-center justify-between gap-2.5">
-              <span className="text-[10px] text-slate-400 font-mono">
-                💡 Myraa remembers these details naturally as you chat.
+            <div className="px-6 py-3.5 bg-white/5 border-b border-white/10 flex items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-300 font-sans flex items-center gap-2">
+                <Info size={14} className="text-cyan-400 shrink-0" />
+                <span>Myraa remembers these details naturally as you chat.</span>
               </span>
               {!isAdding && (
                 <button
+                  type="button"
                   onClick={() => setIsAdding(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-mono tracking-wider text-cyan-300 transition shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-cyan-500/35 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-mono tracking-wider text-cyan-200 transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer"
                 >
                   <Plus size={12} />
                   <span>MANUAL SEED</span>
@@ -261,15 +269,29 @@ export function MemoryDashboard({
             </AnimatePresence>
 
             {/* TAB SELECTOR SCROLLER */}
-            <div className="px-6 py-4 flex gap-1.5 overflow-x-auto no-scrollbar border-b border-light border-white/10 shrink-0">
+            <div
+              role="tablist"
+              aria-label="Memory categories"
+              className="px-6 py-3.5 flex gap-2 overflow-x-auto no-scrollbar border-b border-white/10 shrink-0"
+            >
               <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "all"}
                 onClick={() => setActiveTab("all")}
-                className={`px-3 py-1.5 rounded-full border text-[11px] tracking-wider uppercase transition cursor-pointer shrink-0 ${
+                className={`relative px-3.5 py-1.5 rounded-full border text-[11px] tracking-wider uppercase transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer shrink-0 ${
                   activeTab === "all"
-                    ? "border-white bg-white text-slate-950 font-bold"
-                    : "border-white/5 bg-white/5 text-slate-400 hover:border-white/15"
+                    ? "border-white text-slate-950 font-bold"
+                    : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25 hover:text-white"
                 }`}
               >
+                {activeTab === "all" && (
+                  <motion.span
+                    layoutId="memory-tab-pill"
+                    transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                    className="absolute inset-0 rounded-full bg-white -z-10"
+                  />
+                )}
                 All Memories
               </button>
               {(Object.keys(categoryConfig) as MemoryCategory[]).map((cat) => {
@@ -278,13 +300,23 @@ export function MemoryDashboard({
                 return (
                   <button
                     key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
                     onClick={() => setActiveTab(cat)}
-                    className={`px-3 py-1.5 rounded-full border text-[11px] tracking-wider uppercase transition shrink-0 cursor-pointer ${
+                    className={`relative px-3.5 py-1.5 rounded-full border text-[11px] tracking-wider uppercase transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer ${
                       active
-                        ? "border-white bg-white text-slate-950 font-bold"
-                        : "border-white/5 bg-white/5 text-slate-400 hover:border-white/15"
+                        ? "border-white text-slate-950 font-bold"
+                        : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25 hover:text-white"
                     }`}
                   >
+                    {active && (
+                      <motion.span
+                        layoutId="memory-tab-pill"
+                        transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                        className="absolute inset-0 rounded-full bg-white -z-10"
+                      />
+                    )}
                     {config.label.split(" ")[0]}
                   </button>
                 );
@@ -298,13 +330,13 @@ export function MemoryDashboard({
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="h-full flex flex-col items-center justify-center p-8 text-center text-slate-500"
+                    className="h-full flex flex-col items-center justify-center p-8 text-center text-slate-400"
                   >
-                    <div className="p-4 rounded-full border border-dashed border-white/10 bg-white/[0.02] mb-4">
-                      <Brain size={32} className="opacity-40" />
+                    <div className="p-4 rounded-full border border-dashed border-white/15 bg-white/[0.03] mb-4">
+                      <Brain size={32} className="opacity-60 text-cyan-400" />
                     </div>
-                    <h4 className="text-sm font-semibold tracking-wide text-slate-300">No memories recorded yet</h4>
-                    <p className="text-xs max-w-xs mt-1.5 leading-relaxed font-mono">
+                    <h4 className="text-sm font-semibold tracking-wide text-slate-200">No memories recorded yet</h4>
+                    <p className="text-xs max-w-xs mt-1.5 leading-relaxed font-sans text-slate-300/85">
                       {activeTab === "all" 
                         ? "Start talking aloud with Myraa! Her background consolidator analyzes transcript slices and builds a life context naturally."
                         : `No persistent recollections saved in Category "${categoryConfig[activeTab as MemoryCategory]?.label}". Add one or speak with Myraa.`}
@@ -321,20 +353,20 @@ export function MemoryDashboard({
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95 }}
-                        className={`flex items-start justify-between gap-4 p-4 rounded-xl border border-white/5 backdrop-blur-md bg-white/[0.02] ${cfg.bg} transition-colors group relative`}
+                        className={`flex items-start justify-between gap-4 p-4 rounded-xl border border-white/10 backdrop-blur-md bg-white/[0.03] ${cfg.bg} transition-colors group relative`}
                       >
                         <div className="flex gap-3.5 overflow-hidden">
                           <div className={`p-2 rounded-lg border mt-0.5 shrink-0 bg-black/40 ${cfg.color}`}>
                             <Icon size={14} />
                           </div>
                           <div className="overflow-hidden">
-                            <span className={`text-[9px] font-mono uppercase tracking-wider block ${cfg.color}`}>
+                            <span className={`text-[11px] font-mono uppercase tracking-wider block ${cfg.color}`}>
                               {cfg.label}
                             </span>
-                            <p className="text-xs text-slate-200 mt-1 font-sans leading-relaxed break-words font-medium">
+                            <p className="text-[13px] text-slate-100 mt-1 font-sans leading-relaxed break-words font-medium">
                               {m.text}
                             </p>
-                            <span className="text-[9px] font-mono text-slate-500 mt-2 block">
+                            <span className="text-[11px] font-mono text-slate-400 mt-2 block">
                               Recalled: {formatDate(m.createdAt)}
                             </span>
                           </div>
@@ -342,11 +374,13 @@ export function MemoryDashboard({
 
                         {/* Forget / Delete trigger button */}
                         <button
+                          type="button"
+                          aria-label={`Forget memory: ${m.text.slice(0, 40)}`}
                           onClick={() => onDeleteMemory(m.id)}
-                          className="opacity-0 group-hover:opacity-100 p-2 rounded-lg border border-red-500/25 bg-red-950/15 text-red-400 hover:bg-red-500 hover:text-white transition duration-150 absolute top-4 right-4 sm:relative sm:top-0 sm:right-0 shrink-0 cursor-pointer"
+                          className="opacity-65 sm:opacity-45 group-hover:opacity-100 focus-visible:opacity-100 p-2 rounded-lg border border-red-500/30 bg-red-950/20 text-red-300 hover:bg-red-500 hover:text-white transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 absolute top-4 right-4 sm:relative sm:top-0 sm:right-0 shrink-0 cursor-pointer"
                           title="Forget this memory"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={14} />
                         </button>
                       </motion.div>
                     );
@@ -356,12 +390,12 @@ export function MemoryDashboard({
             </div>
 
             {/* Technical visual core footprint footer */}
-            <div className="p-5 border-t border-white/10 bg-black/40 flex items-center justify-between text-[9px] font-mono text-slate-600 tracking-wider">
-              <span className="flex items-center gap-1">
+            <div className="px-6 py-4 border-t border-white/10 bg-black/50 flex items-center justify-between text-[11px] font-mono text-slate-400 tracking-wider">
+              <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_5px_rgba(34,211,238,0.7)] animate-pulse" />
                 <span>MEM-SYNC STREAM ACTIVE</span>
               </span>
-              <span>DURABLE LOCAL JSON DB SEED</span>
+              <span>DURABLE LOCAL JSON DB</span>
             </div>
           </motion.div>
         </>

@@ -139,12 +139,20 @@ export const MyraaCoreVisualizer: React.FC<MyraaCoreVisualizerProps> = ({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let width = canvas.width = canvas.offsetWidth;
-    let height = canvas.height = canvas.offsetHeight;
+    let width = (canvas.width = canvas.offsetWidth);
+    let height = (canvas.height = canvas.offsetHeight);
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Pre-allocate typed frequency buffer once to prevent GC thrashing at 60fps
+    const bufferLength = 64;
+    const freqBuffer = new Uint8Array(bufferLength);
 
     // Generate responsive background floating stars
     const generateParticles = () => {
-      const count = Math.min(60, Math.floor(width / 24));
+      const count = prefersReducedMotion ? 12 : Math.min(54, Math.floor(width / 26));
       particlesRef.current = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height + height * 0.1,
@@ -168,13 +176,10 @@ export const MyraaCoreVisualizer: React.FC<MyraaCoreVisualizerProps> = ({
     const render = () => {
       ctx.clearRect(0, 0, width, height);
 
-      const systemTime = performance.now();
       const colors = getGlowColors();
 
       // Dynamic Audio analysis fetching from real voice session
       let audioLevel = 0;
-      let bufferLength = 64;
-      const dataArray = new Uint8Array(bufferLength);
       let activeAnalyser = null;
 
       if (state === "speaking" && session?.outputAnalyser) {
@@ -185,36 +190,67 @@ export const MyraaCoreVisualizer: React.FC<MyraaCoreVisualizerProps> = ({
 
       if (activeAnalyser) {
         try {
-          activeAnalyser.getByteFrequencyData(dataArray);
+          activeAnalyser.getByteFrequencyData(freqBuffer);
           let sum = 0;
           for (let i = 0; i < bufferLength; i++) {
-            sum += dataArray[i];
+            sum += freqBuffer[i];
           }
           audioLevel = sum / bufferLength; // 0 to 255
-        } catch (e) {}
+        } catch {
+          /* ignore */
+        }
       }
 
-      // Smooth amplitude tracking for real-time particle excitation
+      // Smooth amplitude tracking for real-time particle & halo excitation
       speechVolumeRef.current += (audioLevel / 255 - speechVolumeRef.current) * 0.2;
 
-      // Cinematic ambient stardust sizing
       const baseScale = height / 440;
-      const s = Math.max(0.95, Math.min(1.85, baseScale)); // scale multiplier
+      const s = Math.max(0.95, Math.min(1.85, baseScale));
 
-      // Smooth cursor mouse tracking lag
       mouseRef.current.x += (targetMouseRef.current.x - mouseRef.current.x) * 0.05;
       mouseRef.current.y += (targetMouseRef.current.y - mouseRef.current.y) * 0.05;
 
       const centerX = width / 2;
+      const centerY = height * 0.45;
 
       // ==========================================
-      // 1. DRAW GRAND STAGE VOLUMETRIC PROJECTOR BEAM (Cinematic Glow Backlight)
+      // 1. AUDIO-REACTIVE HOLOGRAPHIC RADIAL HALO
+      // ==========================================
+      const baseRadius = Math.min(width, height) * 0.22;
+      const pulseRadius = baseRadius + speechVolumeRef.current * 44;
+      ctx.save();
+      ctx.strokeStyle = colors.glow.replace("0.7)", `${0.14 + speechVolumeRef.current * 0.45})`);
+      ctx.lineWidth = state === "disconnected" ? 1 : 1.5 + speechVolumeRef.current * 2;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, pulseRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Subtle segmented FFT spectrum bars around perimeter when active
+      if (!prefersReducedMotion && state !== "disconnected") {
+        const bars = 36;
+        for (let i = 0; i < bars; i++) {
+          const bin = freqBuffer[i % bufferLength] / 255;
+          const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+          const barLen = 4 + bin * 26;
+          const r1 = pulseRadius + 6;
+          const r2 = r1 + barLen;
+          ctx.strokeStyle = colors.primary.replace("1)", `${0.18 + bin * 0.6})`);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(centerX + Math.cos(angle) * r1, centerY + Math.sin(angle) * r1);
+          ctx.lineTo(centerX + Math.cos(angle) * r2, centerY + Math.sin(angle) * r2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // ==========================================
+      // 2. DRAW GRAND STAGE VOLUMETRIC PROJECTOR BEAM
       // ==========================================
       ctx.save();
       const projectorCenterY = height + 40;
       const baseDiameterX = 280 * s;
 
-      // Volumetric light beams shooting up from projector base
       const conicalBeamGrad = ctx.createLinearGradient(centerX, height * 0.25, centerX, height);
       conicalBeamGrad.addColorStop(0, "rgba(0,0,0,0)");
       conicalBeamGrad.addColorStop(0.4, colors.primary.replace("1)", "0.03)"));
@@ -232,43 +268,25 @@ export const MyraaCoreVisualizer: React.FC<MyraaCoreVisualizerProps> = ({
       ctx.restore();
 
       // ==========================================
-      // 2. MINIMALIST ATMOSPHERE NEURAL FIELDS (SUBTLE GLITCH)
+      // 3. UPDATE AND DRAW HOLOGRAM NEURAL PARTICLES RISING
       // ==========================================
-      const applyGlitch = (state === "connecting" && Math.random() < 0.1) || (Math.random() < 0.005);
-      if (applyGlitch) {
-        ctx.save();
-        ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 2);
-        ctx.fillStyle = Math.random() < 0.5 ? "rgba(236,72,153,0.03)" : "rgba(34,211,238,0.03)";
-        ctx.fillRect(0, 0, width, height);
-      }
+      if (!prefersReducedMotion) {
+        particlesRef.current.forEach((p) => {
+          const riseSpeed = p.speed * (1 + speechVolumeRef.current * 1.8);
+          p.y -= riseSpeed;
+          p.x += Math.sin(p.y * 0.015 + p.size) * 0.4;
+          const currentOpacity = p.opacity * Math.max(0, p.y / height);
 
-      // ==========================================
-      // 3. UPDATE AND DRAW HOLOGRAM NEURAL PARTICLES RISING (Cinematic Stardust)
-      // ==========================================
-      particlesRef.current.forEach((p) => {
-        const riseSpeed = p.speed * (1 + speechVolumeRef.current * 1.8);
-        p.y -= riseSpeed;
-        
-        // Horizontal drift sway
-        p.x += Math.sin(p.y * 0.015 + p.size) * 0.4;
-        
-        // Transparency matches base lift height
-        const currentOpacity = p.opacity * Math.max(0, p.y / height);
+          if (p.y < height * 0.12) {
+            p.y = height + Math.random() * 30;
+            p.x = Math.random() * width;
+          }
 
-        // Recirculate particle if it reaches up too high near her crown
-        if (p.y < height * 0.12) {
-          p.y = height + Math.random() * 30;
-          p.x = Math.random() * width;
-        }
-
-        ctx.fillStyle = colors.primary.replace("1)", `${currentOpacity * 0.45})`);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * s, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      if (applyGlitch) {
-        ctx.restore();
+          ctx.fillStyle = colors.primary.replace("1)", `${currentOpacity * 0.45})`);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * s, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
 
       animationRef.current = requestAnimationFrame(render);

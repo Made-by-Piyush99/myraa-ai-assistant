@@ -122,6 +122,20 @@ export class MyraaAudioSession {
     }
   }
 
+  /**
+   * Sends a user text command/prompt directly into the active Gemini Live session.
+   */
+  public sendTextMessage(text: string): boolean {
+    const clean = (text || "").trim();
+    if (!clean) return false;
+    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.currentState !== "disconnected") {
+      this.ws.send(JSON.stringify({ type: "text", text: clean }));
+      this.onTranscription("user", clean);
+      return true;
+    }
+    return false;
+  }
+
   // Requests microphone and creates connections
   public async connect() {
     if (this.isActivated) return;

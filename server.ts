@@ -562,6 +562,17 @@ async function startServer() {
     }
   });
 
+  app.post("/api/browser/switch-mode", async (req, res) => {
+    const mode = String(req.body?.mode || "builtin");
+    const port = Number(req.body?.port || 9222);
+    try {
+      const out = await callDesktopAgent("browser_switch_mode", { mode, port });
+      res.json(out);
+    } catch (e: any) {
+      res.status(503).json({ ok: false, error: e?.message || "Agent unreachable" });
+    }
+  });
+
   // V2: Logs API — returns recent log entries (last 100 lines) for display.
   app.get("/api/logs/:file", async (req, res) => {
     try {
@@ -2284,6 +2295,15 @@ async function startServer() {
             session.sendRealtimeInput({
               video: { data: msg.video, mimeType: "image/jpeg" }
             });
+          } else if (msg.type === "text" && msg.text) {
+            const cleanText = String(msg.text).trim();
+            if (cleanText) {
+              dialogueHistory.push({ role: "user", text: cleanText });
+              session.sendClientContent({
+                turns: [{ role: "user", parts: [{ text: cleanText }] }],
+                turnComplete: true,
+              });
+            }
           } else if (msg.type === "toolResponse") {
             session.sendToolResponse({
               functionResponses: [
