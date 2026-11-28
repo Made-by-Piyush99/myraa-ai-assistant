@@ -52,6 +52,13 @@ def _configure_logging(data_dir: Path) -> None:
 
 def main() -> None:
     data_dir = _resolve_data_dir()
+    # When frozen with console=False on Windows, sys.stdout/sys.stderr are None.
+    # Redirect None streams before importing/configuring uvicorn so isatty() never crashes.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
     _configure_logging(data_dir)
     log = logging.getLogger("myraa.agent.boot")
 
@@ -68,7 +75,7 @@ def main() -> None:
         raise
 
     try:
-        uvicorn.run(app, host=host, port=port, log_level="info")
+        uvicorn.run(app, host=host, port=port, log_level="info", log_config=None)
     except Exception:
         log.exception("Fatal: uvicorn exited with an error.")
         raise

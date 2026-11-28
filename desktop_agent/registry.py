@@ -179,6 +179,28 @@ DESKTOP_TOOL_NAMES = [
     "learnCurrentCursorPosition",
     # Automated Software Setup & Installation Wizard Assistant
     "automateInstaller",
+    # Unified Dual Browser Controller (Built-in + External Chrome CDP)
+    "browser_switch_mode",
+    "browser_check_external_chrome",
+    "browser_navigate",
+    "browser_get_elements",
+    "browser_click",
+    "browser_type",
+    "browser_scroll",
+    "browser_screenshot",
+    # Standardized OS-Level Screen, Mouse & Keyboard Controller
+    "screen_capture",
+    "mouse_move",
+    "mouse_click",
+    "mouse_drag",
+    "mouse_scroll",
+    "keyboard_type",
+    "keyboard_hotkey",
+    # Safety Guardrails & Emergency Stop Kill Switch
+    "emergency_stop",
+    "resume_automation",
+    "get_safety_status",
+    "request_confirmation",
 ]
 
 
@@ -203,6 +225,7 @@ _MODULE_NAMES = [
     "tools_startup",
     "tools_vision_trainer",
     "tools_installer",
+    "tools_registry",
 ]
 
 
@@ -226,6 +249,7 @@ def load_all() -> None:
             tools_startup,
             tools_vision_trainer,
             tools_installer,
+            tools_registry,
         )
     except ImportError:
         # Fallback for standalone script execution
@@ -245,6 +269,7 @@ def load_all() -> None:
         import desktop_agent.tools_startup
         import desktop_agent.tools_vision_trainer
         import desktop_agent.tools_installer
+        import desktop_agent.tools_registry
 
 
 __all__ = ["TOOLS", "STATE", "DESKTOP_TOOL_NAMES", "ToolError", "register", "load_all"]

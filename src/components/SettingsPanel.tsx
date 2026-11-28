@@ -17,6 +17,9 @@ import {
   Play,
   CheckCircle2,
   Key,
+  ShieldAlert,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -86,6 +89,20 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
 
   const [ytTesting, setYtTesting] = useState(false);
   const [ytStatus, setYtStatus] = useState<{ ok?: boolean; message?: string } | null>(null);
+  const [cdpStatus, setCdpStatus] = useState<{
+    running: boolean;
+    port: number;
+    open_tabs?: number;
+    recommended_command?: string;
+    launching?: boolean;
+  }>({ running: false, port: 9222 });
+  const [safetyState, setSafetyState] = useState<{
+    emergency_stopped: boolean;
+    reason?: string;
+    dpi?: { scaling_percent?: number; width?: number; height?: number };
+    browser_mode?: string;
+  }>({ emergency_stopped: false });
+  const [copiedCmd, setCopiedCmd] = useState(false);
 
   const handleTestYoutubeKey = async () => {
     if (!settings.youtubeApiKey?.trim()) {
@@ -153,7 +170,23 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
       }
     };
     probe();
-    const id = setInterval(probe, 5000);
+    const probeDualAndSafety = async () => {
+      try {
+        const [cdpRes, safRes] = await Promise.all([
+          fetch("/api/browser/cdp-status?port=9222", { cache: "no-store" }),
+          fetch("/api/safety/status", { cache: "no-store" }),
+        ]);
+        if (cdpRes.ok) setCdpStatus(await cdpRes.json());
+        if (safRes.ok) setSafetyState(await safRes.json());
+      } catch {
+        /* ignore */
+      }
+    };
+    probeDualAndSafety();
+    const id = setInterval(() => {
+      probe();
+      probeDualAndSafety();
+    }, 5000);
     return () => clearInterval(id);
   }, [isOpen]);
 
@@ -563,14 +596,127 @@ export function SettingsPanel({ isOpen, onClose, settings, onChange, themeColor 
                     </div>
                     <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-300">
                       <span>✓ App control</span>
-                      <span>✓ Browser</span>
-                      <span>✓ Volume</span>
-                      <span>✓ Brightness</span>
-                      <span>✓ Power</span>
-                      <span>✓ Files</span>
-                      <span>✓ Screenshot</span>
-                      <span>✓ Clipboard</span>
+                      <span>✓ Dual Browser (CDP)</span>
+                      <span>✓ OS Mouse / Keys</span>
+                      <span>✓ DPI Scaling Aware</span>
+                      <span>✓ Kill Switch</span>
+                      <span>✓ Files &amp; Power Gate</span>
+                      <span>✓ mss Screen Capture</span>
+                      <span>✓ Clipboard &amp; OCR</span>
                     </div>
+                  </div>
+
+                  {/* External Chrome CDP (:9222) Status & Helper */}
+                  <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-slate-300 flex items-center gap-1.5">
+                        <Chrome size={12} className="text-cyan-400" />
+                        External Chrome CDP (:9222)
+                      </span>
+                      <span
+                        className={`text-[9px] font-mono px-2 py-0.5 rounded-full border ${
+                          cdpStatus.running
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                            : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                        }`}
+                      >
+                        {cdpStatus.running ? `CONNECTED (${cdpStatus.open_tabs ?? 0} TABS)` : "NOT LISTENING"}
+                      </span>
+                    </div>
+
+                    <p className="text-[10px] font-mono text-slate-400 leading-relaxed">
+                      {cdpStatus.running
+                        ? `External Chrome is ready on port ${cdpStatus.port}. MYRAA can attach directly to your logged-in Chrome tabs.`
+                        : "Launch Chrome with remote debugging on port 9222 so MYRAA can operate your existing logins safely."}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={cdpStatus.launching}
+                        onClick={async () => {
+                          setCdpStatus((prev) => ({ ...prev, launching: true }));
+                          try {
+                            const r = await fetch("/api/browser/launch-cdp?port=9222", { method: "POST" });
+                            if (r.ok) {
+                              const data = await r.json();
+                              setCdpStatus({ ...data, launching: false });
+                              return;
+                            }
+                          } catch {
+                            /* ignore */
+                          }
+                          setCdpStatus((prev) => ({ ...prev, launching: false }));
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-[10px] font-mono text-cyan-200 flex items-center gap-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw size={11} className={cdpStatus.launching ? "animate-spin" : ""} />
+                        <span>{cdpStatus.running ? "Re-check Port 9222" : "Launch Chrome (:9222)"}</span>
+                      </button>
+
+                      {cdpStatus.recommended_command && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(cdpStatus.recommended_command || "");
+                            setCopiedCmd(true);
+                            setTimeout(() => setCopiedCmd(false), 2000);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-[10px] font-mono text-slate-300 flex items-center gap-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 cursor-pointer"
+                        >
+                          {copiedCmd ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
+                          <span>{copiedCmd ? "Copied Command" : "Copy Launch Cmd"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Safety Kill Switch & DPI Calibration */}
+                  <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-slate-300 flex items-center gap-1.5">
+                        <ShieldAlert size={12} className={safetyState.emergency_stopped ? "text-rose-400" : "text-emerald-400"} />
+                        Emergency Kill Switch
+                      </span>
+                      <span
+                        className={`text-[9px] font-mono px-2 py-0.5 rounded-full border ${
+                          safetyState.emergency_stopped
+                            ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                        }`}
+                      >
+                        {safetyState.emergency_stopped ? "STOPPED" : "ARMED"}
+                      </span>
+                    </div>
+
+                    <div className="text-[10px] font-mono text-slate-400 space-y-1">
+                      <div>Hotkeys: Ctrl+Shift+Esc · Esc (during action) · Cursor top-left (0,0)</div>
+                      {safetyState.dpi && (
+                        <div>
+                          Display: {safetyState.dpi.width}x{safetyState.dpi.height} @ {safetyState.dpi.scaling_percent}% DPI · Browser: {(safetyState.browser_mode || "builtin").toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ep = safetyState.emergency_stopped ? "/api/safety/resume" : "/api/safety/stop";
+                        const r = await fetch(ep, { method: "POST" });
+                        if (r.ok) {
+                          const d = await r.json();
+                          setSafetyState((prev) => ({ ...prev, ...d }));
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-lg border text-[10px] font-mono flex items-center gap-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 cursor-pointer ${
+                        safetyState.emergency_stopped
+                          ? "border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200"
+                          : "border-rose-500/30 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200"
+                      }`}
+                    >
+                      <ShieldAlert size={12} />
+                      <span>{safetyState.emergency_stopped ? "Resume Automation" : "Trigger Emergency Stop"}</span>
+                    </button>
                   </div>
                 </div>
               )}

@@ -317,6 +317,8 @@ def automate_installer(args: Dict[str, Any]) -> Dict[str, Any]:
     is_completed = False
 
     for step_num in range(1, max_steps + 1):
+        from .safety import check_abort
+        check_abort(check_corner=True)
         # Verify window is still alive
         if platform.system() == "Windows":
             try:

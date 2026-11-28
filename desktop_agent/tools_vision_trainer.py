@@ -39,7 +39,9 @@ from .tools_input import (
 # ─── Landmark Memory File Path ───────────────────────────────────────────────
 _CURRENT_DIR = Path(os.path.dirname(os.path.abspath(__file__)))
 _ROOT_DIR = _CURRENT_DIR.parent
-LANDMARKS_FILE = _ROOT_DIR / "shared" / "ui_landmarks.json"
+# Use writable MYRAA_DATA_DIR (%APPDATA%\MYRAA) when packaged so Program Files isn't written to
+_DATA_BASE = Path(os.environ.get("MYRAA_DATA_DIR") or str(_ROOT_DIR))
+LANDMARKS_FILE = _DATA_BASE / "shared" / "ui_landmarks.json"
 
 
 def _load_landmarks_db() -> Dict[str, Any]:
@@ -100,6 +102,8 @@ def move_and_verify_cursor(
     attempts = 0
 
     while attempts < max_retries:
+        from .safety import check_abort
+        check_abort(check_corner=True)
         attempts += 1
         # Step 1: Smoothly move to current target coordinate
         mouse_move({"x": curr_target_x, "y": curr_target_y, "duration": 0.12})

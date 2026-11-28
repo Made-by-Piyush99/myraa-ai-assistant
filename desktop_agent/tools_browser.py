@@ -27,77 +27,25 @@ _LOOP_LOCK = threading.Lock()
 
 
 def _get_loop() -> "asyncio.AbstractEventLoop":
-    global _LOOP, _LOOP_THREAD
-    with _LOOP_LOCK:
-        if _LOOP is None or _LOOP.is_closed():
-            _LOOP = asyncio.new_event_loop()
-            _LOOP_THREAD = threading.Thread(target=_run_loop, daemon=True)
-            _LOOP_THREAD.start()
-        return _LOOP
+    from .browser_controller import BROWSER_CONTROLLER
 
-
-def _run_loop() -> None:
-    loop = _LOOP
-    assert loop is not None
-    asyncio.set_event_loop(loop)
-    try:
-        loop.run_forever()
-    finally:
-        try:
-            loop.close()
-        except Exception:
-            pass
+    return BROWSER_CONTROLLER._get_loop()
 
 
 def _run(coro):
-    """Submit a coroutine to the dedicated Playwright loop and block on it."""
-    loop = _get_loop()
-    future = asyncio.run_coroutine_threadsafe(coro, loop)
-    return future.result(timeout=60)
+    """Submit a coroutine to the unified BrowserController Playwright loop."""
+    from .browser_controller import BROWSER_CONTROLLER
+
+    return BROWSER_CONTROLLER.run_sync(coro, timeout=60.0)
 
 
 # --- Async Playwright lifecycle ---------------------------------------------
 
 
 async def _ensure_browser_async() -> Any:
-    if STATE.page is not None:
-        try:
-            # Health check: a cheap op; if the page died, recreate.
-            _ = STATE.page.url
-            return STATE.page
-        except Exception:
-            STATE.reset_playwright()
+    from .browser_controller import BROWSER_CONTROLLER
 
-    if STATE.playwright is None:
-        from playwright.async_api import async_playwright
-
-        STATE.playwright = await async_playwright().start()
-
-    if STATE.browser is None:
-        try:
-            # First attempt: Launch the user's real installed Google Chrome browser
-            STATE.browser = await STATE.playwright.chromium.launch(
-                channel="chrome",
-                headless=False,
-                args=["--start-maximized", "--no-sandbox"],
-            )
-        except Exception:
-            # Fallback to bundled Chromium
-            STATE.browser = await STATE.playwright.chromium.launch(
-                headless=False,
-                args=["--start-maximized", "--no-sandbox"],
-            )
-        STATE.context = await STATE.browser.new_context(viewport=None)
-
-    if STATE.context is None:
-        STATE.context = await STATE.browser.new_context(viewport=None)
-
-    pages = STATE.context.pages
-    if pages:
-        STATE.page = pages[-1]
-    else:
-        STATE.page = await STATE.context.new_page()
-    return STATE.page
+    return await BROWSER_CONTROLLER._ensure_page_async()
 
 
 async def _page() -> Any:
@@ -390,26 +338,9 @@ for _name in [
 
 def shutdown_browser() -> None:
     """Cleanly stop the Playwright browser (called on app shutdown)."""
-    if STATE.browser is None:
-        return
+    from .browser_controller import BROWSER_CONTROLLER
 
-    async def _stop():
-        try:
-            if STATE.browser:
-                await STATE.browser.close()
-        except Exception:
-            pass
-        try:
-            if STATE.playwright:
-                await STATE.playwright.stop()
-        except Exception:
-            pass
-        STATE.reset_playwright()
-
-    try:
-        _run(_stop())
-    except Exception:
-        STATE.reset_playwright()
+    BROWSER_CONTROLLER.shutdown()
 
 
 __all__ = [

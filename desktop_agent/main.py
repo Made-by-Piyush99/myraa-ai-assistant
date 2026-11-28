@@ -53,12 +53,25 @@ log.info("Loaded %d desktop tools: %s", len(TOOLS), ", ".join(sorted(TOOLS)))
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info("MYRAA Desktop Control Agent v%s starting up.", __version__)
-    yield
-    # Clean shutdown of the Playwright browser if it was started.
+    # Start global Emergency Kill Switch listener (Ctrl+Shift+Esc / Esc)
     try:
-        from desktop_agent.tools_browser import shutdown_browser
+        from desktop_agent.safety import start_kill_switch_listener
 
-        shutdown_browser()
+        start_kill_switch_listener()
+    except Exception as e:  # noqa: BLE001
+        log.warning("Kill switch listener init warning: %s", e)
+    yield
+    # Clean shutdown of kill switch listener & Playwright browser controller.
+    try:
+        from desktop_agent.safety import stop_kill_switch_listener
+
+        stop_kill_switch_listener()
+    except Exception:
+        pass
+    try:
+        from desktop_agent.browser_controller import BROWSER_CONTROLLER
+
+        BROWSER_CONTROLLER.shutdown()
     except Exception as e:  # noqa: BLE001
         log.warning("Browser shutdown error: %s", e)
     log.info("MYRAA Desktop Control Agent stopped.")
@@ -107,6 +120,53 @@ def health() -> Dict[str, Any]:
 @app.get("/tools")
 def list_tools() -> Dict[str, Any]:
     return {"tools": sorted(TOOLS.keys()), "count": len(TOOLS)}
+
+
+@app.get("/safety/status")
+def safety_status() -> Dict[str, Any]:
+    from desktop_agent.safety import get_safety_status
+    from desktop_agent.desktop_controller import get_dpi_info
+    from desktop_agent.browser_controller import BROWSER_CONTROLLER
+
+    return {
+        "ok": True,
+        **get_safety_status(),
+        "dpi": get_dpi_info(),
+        "browser_mode": BROWSER_CONTROLLER.mode,
+    }
+
+
+@app.post("/safety/stop")
+def safety_stop() -> Dict[str, Any]:
+    from desktop_agent.safety import trigger_emergency_stop
+
+    return {"ok": True, **trigger_emergency_stop("Triggered via API / UI Kill Switch")}
+
+
+@app.post("/safety/resume")
+def safety_resume() -> Dict[str, Any]:
+    from desktop_agent.safety import resume_automation
+
+    return {"ok": True, **resume_automation()}
+
+
+@app.get("/browser/cdp-status")
+def browser_cdp_status(port: int = 9222) -> Dict[str, Any]:
+    from desktop_agent.browser_controller import BrowserController, BROWSER_CONTROLLER
+
+    info = BrowserController.check_external_chrome(port=port)
+    info["active_mode"] = BROWSER_CONTROLLER.mode
+    return info
+
+
+@app.post("/browser/launch-cdp")
+def browser_launch_cdp(port: int = 9222, url: str = "") -> Dict[str, Any]:
+    from desktop_agent.browser_controller import BrowserController
+
+    try:
+        return {"ok": True, **BrowserController.launch_chrome_with_cdp(port=port, url=url)}
+    except ToolError as e:
+        return {"ok": False, "error": e.message}
 
 
 @app.post("/execute", response_model=ExecuteResponse)
@@ -165,6 +225,10 @@ def main() -> None:
 
     host = os.environ.get("MYRAA_AGENT_HOST", "127.0.0.1")
     port = int(os.environ.get("MYRAA_AGENT_PORT", "8765"))
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     log.info("Launching uvicorn on %s:%d", host, port)
     uvicorn.run(
         app,
@@ -172,6 +236,7 @@ def main() -> None:
         port=port,
         reload=False,
         log_level="info",
+        log_config=None,
     )
 
 

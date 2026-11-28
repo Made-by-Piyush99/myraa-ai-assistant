@@ -38,6 +38,13 @@ hiddenimports += [
     "desktop_agent.tools_coding",
     "desktop_agent.tools_system",
     "desktop_agent.tools_startup",
+    "desktop_agent.tools_input",
+    "desktop_agent.tools_vision_trainer",
+    "desktop_agent.tools_installer",
+    "desktop_agent.safety",
+    "desktop_agent.browser_controller",
+    "desktop_agent.desktop_controller",
+    "desktop_agent.tools_registry",
 ]
 
 # Web stack — uvicorn pulls its loop/protocol/lifespan submodules dynamically.

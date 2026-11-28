@@ -61,23 +61,29 @@ LANG_EXT: Dict[str, str] = {
 
 
 def _detect_python() -> str:
-    """Return a working Python interpreter path.
-
-    Prefers sys.executable (the interpreter running this agent), which is the
-    most reliable choice. Falls back to a known Windows location.
-    """
-    exe = sys.executable
-    if exe and Path(exe).exists():
-        return exe
+    """Return a working real Python interpreter path (never myraa-agent.exe when frozen)."""
+    if not getattr(sys, "frozen", False):
+        exe = sys.executable
+        if exe and Path(exe).exists() and "python" in Path(exe).name.lower():
+            return exe
+    local_app = os.environ.get("LOCALAPPDATA", "")
     candidates = [
-        r"C:\Users\MSI\AppData\Local\Programs\Python\Python311\python.exe",
-        r"C:\Python311\python.exe",
-        "python",
-        "python3",
+        os.environ.get("MYRAA_PYTHON", ""),
+        shutil.which("python") or "",
+        shutil.which("python3") or "",
+        r"C:\Program Files\PyManager\python.exe",
+        str(Path(local_app) / "Programs" / "Python" / "Python314" / "python.exe") if local_app else "",
+        str(Path(local_app) / "Programs" / "Python" / "Python313" / "python.exe") if local_app else "",
+        str(Path(local_app) / "Programs" / "Python" / "Python312" / "python.exe") if local_app else "",
+        str(Path(local_app) / "Programs" / "Python" / "Python311" / "python.exe") if local_app else "",
     ]
     for c in candidates:
-        if shutil.which(c):
+        if c and Path(c).exists() and "WindowsApps" not in c:
             return c
+    for c in ("python", "python3"):
+        found = shutil.which(c)
+        if found:
+            return found
     raise ToolError("No usable Python interpreter found on this system.")
 
 
@@ -225,9 +231,11 @@ def scaffold_ai_model_project(args: Dict[str, Any]) -> Dict[str, Any]:
     project_name = (args.get("project_name") or "my_custom_ai_model").strip().replace(" ", "_")
     model_type = (args.get("model_type") or "text_classification").lower().strip()
     target_desc = args.get("target_description") or "Custom prediction model"
-    base_dir_raw = args.get("base_dir") or "."
+    default_root = os.environ.get("MYRAA_DATA_DIR") or str(Path(os.path.expanduser("~")) / "Documents" / "MYRAA_Projects")
+    base_dir_raw = args.get("base_dir") or default_root
 
-    base_dir = _ensure_safe(base_dir_raw)
+    base_dir = Path(os.path.expandvars(os.path.expanduser(str(base_dir_raw)))).resolve()
+    _ensure_safe(base_dir)
     proj_dir = base_dir / "ai_models" / project_name
     proj_dir.mkdir(parents=True, exist_ok=True)
 

@@ -22,31 +22,22 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from .desktop_controller import (
+    capture_screen_pil,
+    ensure_dpi_awareness,
+    screen_capture as _screen_capture,
+)
 from .registry import ToolError, register
 
-# Enable Per-Monitor DPI awareness on Windows so screen capture matches mouse pixel coordinates
-if platform.system() == "Windows":
-    try:
-        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
-    except Exception:
-        try:
-            ctypes.windll.shcore.SetProcessDpiAwareness(2)
-        except Exception:
-            try:
-                ctypes.windll.user32.SetProcessDPIAware()
-            except Exception:
-                pass
+ensure_dpi_awareness()
 
 SCREENSHOTS_DIR = Path(os.path.expanduser("~")) / "Pictures" / "MyraaScreenshots"
 
 
 def _capture() -> "Any":
-    """Capture the full virtual screen as a PIL Image."""
+    """Capture the full virtual screen using fast mss (with PIL ImageGrab fallback)."""
     try:
-        from PIL import ImageGrab
-
-        img = ImageGrab.grab(all_screens=True)
-        return img
+        return capture_screen_pil(monitor_index=0)
     except Exception as e:  # noqa: BLE001
         raise ToolError(f"Screen capture failed: {e}")
 
@@ -139,26 +130,11 @@ def _trim_ocr(text: str, max_chars: int = 1500) -> str:
 
 @register("takeScreenshot")
 def take_screenshot(args: Dict[str, Any]) -> Dict[str, Any]:
-    img = _capture()
-    include_image = bool(args.get("include_image", False))
-    result: Dict[str, Any] = {
-        "result": f"Captured screen ({img.width}x{img.height}).",
-        "width": img.width,
-        "height": img.height,
-    }
-    if include_image:
-        # Downscale + JPEG to keep payload small for the WS bridge.
-        max_dim = int(args.get("max_dim", 1280))
-        if max(img.size) > max_dim:
-            ratio = max_dim / max(img.size)
-            img_small = img.resize(
-                (max(1, int(img.width * ratio)), max(1, int(img.height * ratio)))
-            )
-        else:
-            img_small = img
-        result["image_base64"] = _image_to_b64(img_small, fmt="JPEG", quality=60)
-        result["image_mime"] = "image/jpeg"
-    return result
+    return _screen_capture(
+        include_image=bool(args.get("include_image", False)),
+        max_dim=int(args.get("max_dim", 1280)),
+        monitor=int(args.get("monitor", 0)),
+    )
 
 
 @register("saveScreenshot")

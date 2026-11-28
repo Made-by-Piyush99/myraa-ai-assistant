@@ -191,10 +191,26 @@ def rename_file(args: Dict[str, Any]) -> Dict[str, Any]:
 
 @register("deleteFile")
 def delete_file(args: Dict[str, Any]) -> Dict[str, Any]:
+    from .safety import consume_confirmation_token, mint_confirmation_token
+
     path = args.get("path")
     permanent = bool(args.get("permanent", False))
+    confirmed = bool(args.get("confirmed", False))
+    confirm_token = args.get("confirm_token")
+
     p = _resolve_file(path, must_exist=True)
     _ensure_safe(p, is_destructive=True)
+
+    # Mandatory confirmation gate for file deletion (especially permanent delete)
+    if confirm_token:
+        consume_confirmation_token(confirm_token, expected_action="delete_file")
+    elif not confirmed:
+        mode_label = "PERMANENTLY DELETE (irreversible)" if permanent else "delete (move to Recycle Bin)"
+        return mint_confirmation_token(
+            action="delete_file",
+            target=str(p),
+            details=f"Confirm request to {mode_label}: {p}",
+        )
 
     if permanent:
         if p.is_dir():

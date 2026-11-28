@@ -21,7 +21,8 @@ import {
   Pause,
   Square,
   RefreshCw,
-  Settings as SettingsIcon
+  Settings as SettingsIcon,
+  ShieldAlert
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Memory, MemoryCategory } from "./lib/memoryTypes";
@@ -290,11 +291,61 @@ export default function App() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [showMemoryDashboard, setShowMemoryDashboard] = useState<boolean>(false);
 
-  // V2: Settings + wake word state
+  // V2: Settings + wake word state + fresh settingsRef to prevent stale closures in WS callbacks
   const [settings, setSettings] = useState<MyraaSettings>(() => loadSettings());
+  const settingsRef = useRef<MyraaSettings>(settings);
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const showSettingsRef = useRef<boolean>(false);
   useEffect(() => { showSettingsRef.current = showSettings; }, [showSettings]);
+  const [emergencyStopped, setEmergencyStopped] = useState<boolean>(false);
+
+  // Sync Emergency Kill Switch state and register Ctrl+Shift+Esc shortcut inside the UI
+  useEffect(() => {
+    let mounted = true;
+    const pollSafety = async () => {
+      try {
+        const res = await fetch("/api/safety/status", { cache: "no-store" });
+        if (res.ok && mounted) {
+          const data = await res.json();
+          setEmergencyStopped(Boolean(data.emergency_stopped));
+        }
+      } catch {
+        /* non-fatal during boot */
+      }
+    };
+    pollSafety();
+    const timer = setInterval(pollSafety, 4000);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key === "Escape") {
+        e.preventDefault();
+        void fetch("/api/safety/stop", { method: "POST" })
+          .then((r) => r.json())
+          .then((d) => mounted && setEmergencyStopped(Boolean(d.emergency_stopped ?? true)))
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const handleToggleKillSwitch = async () => {
+    try {
+      const endpoint = emergencyStopped ? "/api/safety/resume" : "/api/safety/stop";
+      const res = await fetch(endpoint, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setEmergencyStopped(Boolean(data.emergency_stopped));
+      }
+    } catch {
+      /* ignore */
+    }
+  };
 
   // V2: Wake word detector instance (Web Speech API, lives for the app lifetime)
   const wakeDetectorRef = useRef<MyraaWakeWordDetector | null>(null);
@@ -421,7 +472,7 @@ export default function App() {
         
         // Target: real Google Chrome / Default Browser for all tabs, searches, and sites
         if (name === "openChrome" || name === "openNewTab" || name === "openWebsite" || name === "browserOpen" || name === "browserTabAction") {
-          if (!settings.allowChromeAccess) {
+          if (!settingsRef.current.allowChromeAccess) {
             callback({ error: "Permission Denied: Google Chrome & Web Automation is disabled in Settings > Permissions." });
             return;
           }
@@ -433,7 +484,7 @@ export default function App() {
 
         // Direct YouTube Music Playback on Real Screen
         if (name === "playYouTubeMusic") {
-          if (!settings.allowChromeAccess) {
+          if (!settingsRef.current.allowChromeAccess) {
             callback({ error: "Permission Denied: Chrome automation is disabled in Settings > Permissions." });
             return;
           }
@@ -635,6 +686,21 @@ export default function App() {
           >
             <Monitor size={14} className={isScreenSharing && !isScreenSharingPaused ? "animate-pulse text-cyan-400" : ""} />
             <span>{isScreenSharing ? "SHARING" : "SHARE SCREEN"}</span>
+          </button>
+
+          {/* Emergency Kill Switch trigger (Ctrl+Shift+Esc) */}
+          <button
+            onClick={handleToggleKillSwitch}
+            aria-label={emergencyStopped ? "Resume automation after Emergency Stop" : "Emergency Stop Automation (Kill Switch)"}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] font-mono tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 cursor-pointer ${
+              emergencyStopped
+                ? "border-rose-400 bg-rose-500/20 text-rose-200 animate-pulse"
+                : "border-white/10 bg-white/5 opacity-60 hover:opacity-100 hover:border-rose-400/40 hover:text-rose-300 text-slate-300"
+            }`}
+            title="Emergency Stop Kill Switch (Ctrl+Shift+Esc or mouse top-left corner)"
+          >
+            <ShieldAlert size={13} className={emergencyStopped ? "text-rose-300" : ""} />
+            <span className="hidden sm:inline">{emergencyStopped ? "STOPPED (RESUME)" : "KILL SWITCH"}</span>
           </button>
 
           {/* V2: Settings toggler button — matches existing faint-to-hover header style */}

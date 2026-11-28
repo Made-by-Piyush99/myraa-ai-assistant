@@ -82,6 +82,7 @@ const DESKTOP_CONTROL_TOOLS = new Set([
   "copySelected", "pasteClipboard", "getClipboard", "clearClipboard",
   "mouseMove", "mouseClick", "mouseDoubleClick", "mouseRightClick", "mouseScroll",
   "mouseDrag", "mouseGetPosition", "keyboardType", "keyboardPress", "keyboardHotkey",
+  "mouse_move", "mouse_click", "mouse_drag", "mouse_scroll", "keyboard_type", "keyboard_hotkey",
   "visualInteract", "visualMoveAndVerify", "handlePageScrollAndRealign", "getLearnedLandmarks", "clearLearnedLandmarks",
   "trackCursor", "clickAtCursor", "typeAtCursor", "learnCurrentCursorPosition"
 ]);
@@ -93,7 +94,9 @@ const CHROME_AUTOMATION_TOOLS = new Set([
   "desktopBrowserCloseTab", "desktopBrowserSearch", "desktopBrowserClick",
   "desktopBrowserType", "desktopBrowserFillForm", "desktopBrowserGoBack",
   "desktopBrowserGoForward", "desktopBrowserScroll", "desktopBrowserClickFirstResult",
-  "desktopBrowserSearchAndClickFirst", "browserOpen", "browserTabAction"
+  "desktopBrowserSearchAndClickFirst", "browserOpen", "browserTabAction",
+  "browser_switch_mode", "browser_check_external_chrome", "browser_navigate",
+  "browser_get_elements", "browser_click", "browser_type", "browser_scroll", "browser_screenshot"
 ]);
 
 const FILE_SYSTEM_TOOLS = new Set([
@@ -103,7 +106,7 @@ const FILE_SYSTEM_TOOLS = new Set([
 ]);
 
 const SCREEN_VISION_TOOLS = new Set([
-  "takeScreenshot", "saveScreenshot", "analyzeScreenshot", "readScreen",
+  "takeScreenshot", "saveScreenshot", "analyzeScreenshot", "readScreen", "screen_capture",
   "visualInteract", "visualMoveAndVerify", "handlePageScrollAndRealign", "getLearnedLandmarks", "clearLearnedLandmarks",
   "trackCursor", "clickAtCursor", "typeAtCursor", "learnCurrentCursorPosition"
 ]);
@@ -163,6 +166,14 @@ const DESKTOP_TOOLS: ReadonlySet<string> = new Set([
   "scaffoldAIModelProject",
   // Automated Software Setup & Installation Wizard Assistant
   "automateInstaller",
+  // Unified Dual Browser Controller (Built-in + External Chrome CDP)
+  "browser_switch_mode", "browser_check_external_chrome", "browser_navigate",
+  "browser_get_elements", "browser_click", "browser_type", "browser_scroll", "browser_screenshot",
+  // Standardized OS-Level Screen, Mouse & Keyboard Controller
+  "screen_capture", "mouse_move", "mouse_click", "mouse_drag", "mouse_scroll",
+  "keyboard_type", "keyboard_hotkey",
+  // Safety Guardrails & Emergency Stop Kill Switch
+  "emergency_stop", "resume_automation", "get_safety_status", "request_confirmation",
 ]);
 
 /**
@@ -252,13 +263,15 @@ function spawnDesktopAgent(): void {
 /**
  * Probe the desktop agent /health endpoint. Returns true if it responds 200.
  */
-async function isDesktopAgentAlive(): Promise<boolean> {
+async function isDesktopAgentAlive(): Promise<number | false> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
     const res = await fetch(`${DESKTOP_AGENT_URL}/health`, { signal: controller.signal });
     clearTimeout(timer);
-    return res.ok;
+    if (!res.ok) return false;
+    const data: any = await res.json().catch(() => ({}));
+    return Number(data?.tool_count || 1);
   } catch {
     return false;
   }
@@ -270,18 +283,20 @@ async function isDesktopAgentAlive(): Promise<boolean> {
  */
 async function ensureDesktopAgent(): Promise<void> {
   if (desktopAgentVerified) return;
-  if (await isDesktopAgentAlive()) {
+  const count = await isDesktopAgentAlive();
+  if (count) {
     desktopAgentVerified = true;
-    console.log("[Desktop Agent] Already running — 52 tools available.");
+    console.log(`[Desktop Agent] Already running — ${count} tools available.`);
     return;
   }
   console.log("[Desktop Agent] Not detected. Auto-starting...");
   spawnDesktopAgent();
   for (let i = 1; i <= 20; i++) {
     await new Promise((r) => setTimeout(r, 1000));
-    if (await isDesktopAgentAlive()) {
+    const readyCount = await isDesktopAgentAlive();
+    if (readyCount) {
       desktopAgentVerified = true;
-      console.log(`[Desktop Agent] Online after ${i}s — 52 tools available.`);
+      console.log(`[Desktop Agent] Online after ${i}s — ${readyCount} tools available.`);
       return;
     }
   }
@@ -492,6 +507,58 @@ async function startServer() {
       }
     } catch {
       res.json({ online: false });
+    }
+  });
+
+  // Safety Kill-Switch & Dual Browser CDP proxy endpoints
+  app.get("/api/safety/status", async (_req, res) => {
+    try {
+      const r = await fetch(`${DESKTOP_AGENT_URL}/safety/status`);
+      res.json(await r.json());
+    } catch {
+      res.json({ ok: false, emergency_stopped: false, online: false });
+    }
+  });
+
+  app.post("/api/safety/stop", async (_req, res) => {
+    try {
+      const r = await fetch(`${DESKTOP_AGENT_URL}/safety/stop`, { method: "POST" });
+      res.json(await r.json());
+    } catch (e: any) {
+      res.status(503).json({ ok: false, error: e?.message || "Agent unreachable" });
+    }
+  });
+
+  app.post("/api/safety/resume", async (_req, res) => {
+    try {
+      const r = await fetch(`${DESKTOP_AGENT_URL}/safety/resume`, { method: "POST" });
+      res.json(await r.json());
+    } catch (e: any) {
+      res.status(503).json({ ok: false, error: e?.message || "Agent unreachable" });
+    }
+  });
+
+  app.get("/api/browser/cdp-status", async (req, res) => {
+    const port = Number(req.query.port) || 9222;
+    try {
+      const r = await fetch(`${DESKTOP_AGENT_URL}/browser/cdp-status?port=${port}`);
+      res.json(await r.json());
+    } catch {
+      res.json({ running: false, port, error: "Desktop agent offline" });
+    }
+  });
+
+  app.post("/api/browser/launch-cdp", async (req, res) => {
+    const port = Number(req.body?.port || req.query?.port || 9222);
+    const url = String(req.body?.url || "");
+    try {
+      const r = await fetch(
+        `${DESKTOP_AGENT_URL}/browser/launch-cdp?port=${port}&url=${encodeURIComponent(url)}`,
+        { method: "POST" }
+      );
+      res.json(await r.json());
+    } catch (e: any) {
+      res.status(503).json({ ok: false, error: e?.message || "Agent unreachable" });
     }
   });
 
@@ -1037,7 +1104,16 @@ async function startServer() {
         "       Step 2 [Scaffold the Project]: Immediately call 'scaffoldAIModelProject(project_name=\"...\", model_type=\"...\")' which automatically generates a complete project with dataset.py, train.py, predict.py, and requirements.txt.\n" +
         "       Step 3 [Train the Model]: Call 'runPythonScript(path=\"ai_models/<project>/train.py\")' to train the model right on TECH's PC! Explain the accuracy, loss, and training completion in friendly Hindi/Hinglish.\n" +
         "       Step 4 [Interactive Inference & Testing]: Call 'runPythonScript(path=\"ai_models/<project>/predict.py\", args=[\"test input\"])' so TECH can test custom predictions interactively by speaking with you!\n" +
-        "     * If TECH wants custom datasets or PyTorch/Deep Learning, use 'writeCodeFile' or 'createPythonFile' to build custom neural nets, fine-tuning scripts, or data parsers right inside the project!";
+        "     * If TECH wants custom datasets or PyTorch/Deep Learning, use 'writeCodeFile' or 'createPythonFile' to build custom neural nets, fine-tuning scripts, or data parsers right inside the project!\n" +
+        "15. DUAL BROWSER CONTROL, SMART TOOL ROUTING & SAFETY GUARDRAILS (MANDATORY):\n" +
+        "   - UNIFIED BROWSER CONTROLLER (Modes: 'builtin' Playwright Chromium OR 'external' Chrome CDP on localhost:9222):\n" +
+        "     * Use `browser_switch_mode(mode='builtin' | 'external')`, `browser_check_external_chrome()`, `browser_navigate(url)`, `browser_get_elements()`, `browser_click(element_id_or_selector)`, `browser_type(element_id_or_selector, text, submit)`, `browser_scroll(direction, amount)`, and `browser_screenshot()`.\n" +
+        "     * Mode 'builtin': Isolated visible Chromium browser managed by MYRAA.\n" +
+        "     * Mode 'external': Connects directly to TECH's real Google Chrome over CDP port 9222 (`localhost:9222`) using their existing cookies & logins! Always check `browser_check_external_chrome()` before switching to 'external' (and if Chrome :9222 is not open, guide TECH or offer to launch Chrome with `--remote-debugging-port=9222`).\n" +
+        "   - SMART ROUTING RULE (CRITICAL): For ANY web page interaction, form filling, clicking links/buttons, or reading page content, ALWAYS prefer the Browser Tools (`browser_navigate`, `browser_get_elements`, `browser_click`, `browser_type`) FIRST because DOM/Accessibility IDs (`m1`, `m2`...) are fast, token-efficient, and resolution-independent! Use OS Mouse/Cursor tools (`screen_capture`, `mouse_move`, `mouse_click`, `mouse_drag`, `mouse_scroll`, `keyboard_type`, `keyboard_hotkey`) ONLY for native desktop apps, OS dialogs, system UI, or when TECH explicitly asks to move/use the OS mouse cursor.\n" +
+        "   - CONFIRMATION GATE (MANDATORY): Before any high-stakes or sensitive action — payments, checkout/buy buttons, password/login submissions, permanent file deletion (`deleteFile`), critical system settings changes, or shutdown/restart — STOP and ask TECH out loud for confirmation first! If a tool returns `requires_confirmation: true` with a `confirm_token`, read the action clearly to TECH and ONLY re-invoke with `confirmed=true` & `confirm_token` once TECH explicitly agrees.\n" +
+        "   - NO CAPTCHA BYPASS: Never attempt to click through, solve, or bypass CAPTCHAs, reCAPTCHA, hCaptcha, Cloudflare Turnstile, or 'verify you are human' prompts. If detected, stop immediately and ask TECH to complete the check manually.\n" +
+        "   - EMERGENCY KILL SWITCH: TECH can halt all automation instantly via `Ctrl+Shift+Esc`, `Esc` during automation, moving the cursor to the top-left `(0, 0)` screen corner, or saying stop (`emergency_stop`). If stopped, wait until TECH confirms resuming (`resume_automation`).";
 
       const finalInstructions = formatSystemInstructionsWithMemories(baseInstructions, memories);
 
@@ -1799,6 +1875,221 @@ async function startServer() {
                     },
                     required: ["project_name"]
                   }
+                },
+                // --- Unified Dual Browser Controller (Built-in Playwright + External Chrome CDP) ---
+                {
+                  name: "browser_switch_mode",
+                  description: "Switch unified browser automation between 'builtin' (MYRAA isolated Playwright Chromium) and 'external' (user's live Chrome on CDP port 9222).",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      mode: { type: Type.STRING, enum: ["builtin", "external"], description: "Browser mode: 'builtin' or 'external'." },
+                      port: { type: Type.INTEGER, description: "Chrome remote debugging port for external mode (default 9222)." }
+                    },
+                    required: ["mode"]
+                  }
+                },
+                {
+                  name: "browser_check_external_chrome",
+                  description: "Check whether Google Chrome is listening with remote debugging on port 9222, return its launch command, or optionally launch Chrome with --remote-debugging-port=9222.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      port: { type: Type.INTEGER, description: "CDP port (default 9222)." },
+                      launch: { type: Type.BOOLEAN, description: "If true and not running, launch Chrome with remote debugging enabled (default false)." },
+                      url: { type: Type.STRING, description: "Optional initial URL when launching." }
+                    }
+                  }
+                },
+                {
+                  name: "browser_navigate",
+                  description: "Navigate active unified browser ('builtin' or 'external' CDP Chrome) to a URL. Prefer this over OS mouse for web browsing.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      url: { type: Type.STRING, description: "Destination URL (e.g. https://google.com)." }
+                    },
+                    required: ["url"]
+                  }
+                },
+                {
+                  name: "browser_get_elements",
+                  description: "Extract a clean, token-efficient list of visible interactive DOM/accessibility elements (links, buttons, inputs) with unique IDs ('m1', 'm2'...) and CSS selectors. Also checks for CAPTCHAs.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      max_elements: { type: Type.INTEGER, description: "Maximum interactive elements to return (default 60)." }
+                    }
+                  }
+                },
+                {
+                  name: "browser_click",
+                  description: "Click a web element by ID ('m1', 'm5' from browser_get_elements), CSS selector, or visible text. Enforces confirmation gate on payment/checkout/delete/login submits and never bypasses CAPTCHAs.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      element_id_or_selector: { type: Type.STRING, description: "Element ID ('m1'), CSS selector, or visible text." },
+                      confirmed: { type: Type.BOOLEAN, description: "Pass true ONLY after user explicitly confirms a gated sensitive action." },
+                      confirm_token: { type: Type.STRING, description: "Single-use token returned by confirmation gate." }
+                    },
+                    required: ["element_id_or_selector"]
+                  }
+                },
+                {
+                  name: "browser_type",
+                  description: "Type text into a web input field by element ID ('m2'), CSS selector, or label/placeholder. Set submit=true to press Enter. Enforces confirmation gate on password/login submissions.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      element_id_or_selector: { type: Type.STRING, description: "Element ID ('m2') or CSS selector." },
+                      text: { type: Type.STRING, description: "Text to enter." },
+                      submit: { type: Type.BOOLEAN, description: "Whether to submit/press Enter after typing (default false)." },
+                      confirmed: { type: Type.BOOLEAN, description: "Pass true ONLY after user confirms sensitive submission." },
+                      confirm_token: { type: Type.STRING, description: "Single-use token from confirmation gate." }
+                    },
+                    required: ["element_id_or_selector", "text"]
+                  }
+                },
+                {
+                  name: "browser_scroll",
+                  description: "Scroll the active unified browser page up, down, left, or right.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      direction: { type: Type.STRING, enum: ["up", "down", "left", "right"], description: "Scroll direction (default down)." },
+                      amount: { type: Type.INTEGER, description: "Scroll pixels (default 500)." }
+                    }
+                  }
+                },
+                {
+                  name: "browser_screenshot",
+                  description: "Capture a screenshot of the active unified browser page and stream it to vision.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      full_page: { type: Type.BOOLEAN, description: "Capture full scrollable page (default false)." }
+                    }
+                  }
+                },
+                // --- Standardized OS-Level Screen, Mouse & Keyboard Controller (with DPI scaling) ---
+                {
+                  name: "screen_capture",
+                  description: "Fast DPI-aware OS desktop screen capture via mss. Returns screen width/height, DPI scale, and streams the visual frame so MYRAA can inspect desktop apps or non-DOM UI.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      include_image: { type: Type.BOOLEAN, description: "Include visual image capture (default true)." },
+                      max_dim: { type: Type.INTEGER, description: "Max dimension for vision frame (default 1280)." }
+                    }
+                  }
+                },
+                {
+                  name: "mouse_move",
+                  description: "Move the OS mouse cursor smoothly to (x, y) pixel coordinates (DPI-aware). Use ONLY for desktop apps or when user asks to move the cursor.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      x: { type: Type.INTEGER, description: "Target X coordinate." },
+                      y: { type: Type.INTEGER, description: "Target Y coordinate." },
+                      smooth: { type: Type.BOOLEAN, description: "Smooth animated pointer glide (default true)." }
+                    },
+                    required: ["x", "y"]
+                  }
+                },
+                {
+                  name: "mouse_click",
+                  description: "Click the OS mouse at (x, y) or current cursor position (DPI-aware).",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      x: { type: Type.INTEGER, description: "Target X coordinate (optional)." },
+                      y: { type: Type.INTEGER, description: "Target Y coordinate (optional)." },
+                      button: { type: Type.STRING, enum: ["left", "right", "middle"], description: "Mouse button (default left)." },
+                      clicks: { type: Type.INTEGER, description: "Click count: 1 or 2 (default 1)." }
+                    }
+                  }
+                },
+                {
+                  name: "mouse_drag",
+                  description: "Drag the OS mouse from (start_x, start_y) to (end_x, end_y) smoothly.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      start_x: { type: Type.INTEGER, description: "Start X coordinate." },
+                      start_y: { type: Type.INTEGER, description: "Start Y coordinate." },
+                      end_x: { type: Type.INTEGER, description: "End X coordinate." },
+                      end_y: { type: Type.INTEGER, description: "End Y coordinate." }
+                    },
+                    required: ["end_x", "end_y"]
+                  }
+                },
+                {
+                  name: "mouse_scroll",
+                  description: "Scroll the OS mouse wheel (positive clicks scroll up, negative scroll down).",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      clicks: { type: Type.INTEGER, description: "Scroll ticks (e.g. -5 down, +5 up)." }
+                    },
+                    required: ["clicks"]
+                  }
+                },
+                {
+                  name: "keyboard_type",
+                  description: "Type text into the active OS window (Unicode-safe).",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      text: { type: Type.STRING, description: "Text to type." },
+                      press_enter: { type: Type.BOOLEAN, description: "Press Enter after typing (default false)." }
+                    },
+                    required: ["text"]
+                  }
+                },
+                {
+                  name: "keyboard_hotkey",
+                  description: "Press a keyboard hotkey combination such as ['ctrl', 'c'] or ['alt', 'tab'].",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      keys: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Key names to press together." }
+                    },
+                    required: ["keys"]
+                  }
+                },
+                // --- Safety Guardrails & Emergency Kill Switch ---
+                {
+                  name: "emergency_stop",
+                  description: "Immediately activate the Emergency Stop Kill Switch to halt all OS and browser automation.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      reason: { type: Type.STRING, description: "Reason for stopping." }
+                    }
+                  }
+                },
+                {
+                  name: "resume_automation",
+                  description: "Clear Emergency Stop Kill Switch ONLY when user explicitly asks to resume automation.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "get_safety_status",
+                  description: "Inspect Emergency Stop state, active failsafe hotkeys, current DPI scaling, and browser mode.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "request_confirmation",
+                  description: "Issue a single-use confirmation token and ask user verbally before sensitive system/payment/delete/login actions.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      action: { type: Type.STRING, description: "Category: payment, delete, login_submit, system_settings, execute_file." },
+                      target: { type: Type.STRING, description: "Target element, file, or setting." },
+                      details: { type: Type.STRING, description: "Clear human-readable description to ask user." }
+                    },
+                    required: ["action", "details"]
+                  }
                 }
               ]
             }
@@ -1927,7 +2218,22 @@ async function startServer() {
                     const agentResult = await callDesktopAgent(toolName, toolArgs);
 
                     if (agentResult.ok) {
-                      const output = agentResult.result ?? { result: "Done." };
+                      let output: any = agentResult.result ?? { result: "Done." };
+                      // If screenshot tool returned image_base64, push visual frame into live session
+                      // and strip raw base64 out of JSON tool response so we don't blow token limits.
+                      if (output && typeof output === "object" && typeof output.image_base64 === "string" && output.image_base64.length > 0) {
+                        const imgData = output.image_base64;
+                        const imgMime = String(output.image_mime || "image/jpeg");
+                        try {
+                          session.sendRealtimeInput({
+                            video: { data: imgData, mimeType: imgMime }
+                          });
+                        } catch (frameErr) {
+                          console.warn("[Desktop Agent] Failed pushing screenshot frame to live session:", frameErr);
+                        }
+                        const { image_base64: _stripped, ...restOutput } = output;
+                        output = { ...restOutput, visual_frame_streamed: true };
+                      }
                       session.sendToolResponse({
                         functionResponses: [{
                           name: fc.name,
