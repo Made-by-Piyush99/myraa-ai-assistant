@@ -12,6 +12,11 @@ agent_build/
 __pycache__/
 *.pyc
 
+# Python avatar env & heavy scratch cache
+.venv_avatar/
+avatar_pipeline/see_through_raw/
+avatar_pipeline/qa_output/
+
 # Heavy executables (exceeds GitHub 100MB limit)
 *.exe
 *.msi

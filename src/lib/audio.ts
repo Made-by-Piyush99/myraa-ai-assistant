@@ -86,6 +86,7 @@ export class MyraaAudioSession {
   private onToolCall: (name: string, args: any, callback: (result: any) => void) => void;
   private onError: (error: string) => void;
   private onMemorySync?: (memories: any[]) => void;
+  private onInterrupted?: () => void;
   
   private currentState: LiveState = "disconnected";
   private isActivated = false;
@@ -96,12 +97,14 @@ export class MyraaAudioSession {
     onToolCall: (name: string, args: any, callback: (result: any) => void) => void;
     onError: (error: string) => void;
     onMemorySync?: (memories: any[]) => void;
+    onInterrupted?: () => void;
   }) {
     this.onStateChange = handlers.onStateChange;
     this.onTranscription = handlers.onTranscription;
     this.onToolCall = handlers.onToolCall;
     this.onError = handlers.onError;
     this.onMemorySync = handlers.onMemorySync;
+    this.onInterrupted = handlers.onInterrupted;
   }
 
   private setState(state: LiveState) {
@@ -346,6 +349,7 @@ export class MyraaAudioSession {
     });
     this.activeSources = [];
     this.nextStartTime = 0;
+    this.onInterrupted?.();
     
     // Set state back to user listening
     this.setState("listening");

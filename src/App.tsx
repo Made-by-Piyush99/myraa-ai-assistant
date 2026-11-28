@@ -265,17 +265,19 @@ export default function App() {
   const [themeColor, setThemeColor] = useState<string>("charcoal");
   const [userCaption, setUserCaption] = useState<string>("");
   const [characterState, setCharacterState] = useState<"idle" | "thinking" | "talking">("idle");
+  const [isInterrupted, setIsInterrupted] = useState<boolean>(false);
+  const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const detectEmotionFromText = (text: string): MyraaEmotion => {
     const lower = text.toLowerCase();
     if (lower.includes("haha") || lower.includes("lol") || lower.includes("funny") || lower.includes("joke") || lower.includes("hehe") || lower.includes("wink")) return "playful";
-    if (lower.includes("happy") || lower.includes("harmony") || lower.includes("glad") || lower.includes("joy") || lower.includes("wonderful") || lower.includes("love") || lower.includes("smile")) return "happy";
-    if (lower.includes("wow") || lower.includes("awesome") || lower.includes("excited") || lower.includes("amazing") || lower.includes("yay") || lower.includes("incredible") || lower.includes("hype")) return "excited";
-    if (lower.includes("really?") || lower.includes("curious") || lower.includes("interest") || lower.includes("tell me more") || lower.includes("why") || lower.includes("how") || lower.includes("wonder")) return "curious";
-    if (lower.includes("think") || lower.includes("calculat") || lower.includes("analyz") || lower.includes("hmmm") || lower.includes("process") || lower.includes("let me see") || lower.includes("conclude")) return "thinking";
+    if (lower.includes("happy") || lower.includes("harmony") || lower.includes("glad") || lower.includes("joy") || lower.includes("wonderful") || lower.includes("love") || lower.includes("smile") || lower.includes("khush") || lower.includes("badhiya") || lower.includes("mst")) return "happy";
+    if (lower.includes("wow") || lower.includes("awesome") || lower.includes("excited") || lower.includes("amazing") || lower.includes("yay") || lower.includes("incredible") || lower.includes("wah")) return "excited";
+    if (lower.includes("really?") || lower.includes("curious") || lower.includes("interest") || lower.includes("tell me more") || lower.includes("why") || lower.includes("how") || lower.includes("wonder") || lower.includes("kaise") || lower.includes("kyun")) return "curious";
+    if (lower.includes("think") || lower.includes("calculat") || lower.includes("analyz") || lower.includes("hmmm") || lower.includes("process") || lower.includes("let me see") || lower.includes("soch") || lower.includes("check")) return "thinking";
     if (lower.includes("proud") || lower.includes("achieved") || lower.includes("expert") || lower.includes("skill") || lower.includes("confidence") || lower.includes("succeed")) return "proud";
     if (lower.includes("sad") || lower.includes("sorry") || lower.includes("unfortunate") || lower.includes("grief") || lower.includes("bad") || lower.includes("regret") || lower.includes("alas") || lower.includes("cry")) return "sad";
-    if (lower.includes("shock") || lower.includes("surprise") || lower.includes("gasp") || lower.includes("unexpected") || lower.includes("seriously") || lower.includes("oh my")) return "surprised";
+    if (lower.includes("shock") || lower.includes("surprise") || lower.includes("gasp") || lower.includes("unexpected") || lower.includes("seriously") || lower.includes("oh my") || lower.includes("arre") || lower.includes("whoa")) return "surprised";
     if (lower.includes("blush") || lower.includes("shy") || lower.includes("embarrass") || lower.includes("nervous") || lower.includes("oops") || lower.includes("sorry about")) return "embarrassed";
     if (lower.includes("what?") || lower.includes("confus") || lower.includes("puzzled") || lower.includes("dont know") || lower.includes("not sure") || lower.includes("wait")) return "confused";
     return "idle";
@@ -566,8 +568,15 @@ export default function App() {
           setActiveEmotion("idle");
           setCharacterState("idle");
         } else if (newState === "speaking") {
+          setIsInterrupted(false);
           setCharacterState("talking");
         }
+      },
+      onInterrupted: () => {
+        setIsInterrupted(true);
+        setCharacterState("idle");
+        if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
+        interruptTimerRef.current = setTimeout(() => setIsInterrupted(false), 750);
       },
       onTranscription: (role, text) => {
         if (role === "user") {
@@ -588,6 +597,7 @@ export default function App() {
       },
       onToolCall: (name, args, callback) => {
         console.log(`[App] Tool call triggered: ${name}`, args);
+        setCharacterState("thinking");
         
         // Target: real Google Chrome / Default Browser for all tabs, searches, and sites
         if (name === "openChrome" || name === "openNewTab" || name === "openWebsite" || name === "browserOpen" || name === "browserTabAction") {
@@ -757,6 +767,8 @@ export default function App() {
           themeColor={themeColor}
           activeEmotion={activeEmotion}
           characterState={characterState}
+          isInterrupted={isInterrupted}
+          modelText={modelCaption}
         />
       </div>
 
