@@ -87,6 +87,7 @@ export class MyraaAudioSession {
   private onError: (error: string) => void;
   private onMemorySync?: (memories: any[]) => void;
   private onInterrupted?: () => void;
+  private onTaskEvent?: (phase: "started" | "completed" | "failed", toolName: string) => void;
   
   private currentState: LiveState = "disconnected";
   private isActivated = false;
@@ -98,6 +99,7 @@ export class MyraaAudioSession {
     onError: (error: string) => void;
     onMemorySync?: (memories: any[]) => void;
     onInterrupted?: () => void;
+    onTaskEvent?: (phase: "started" | "completed" | "failed", toolName: string) => void;
   }) {
     this.onStateChange = handlers.onStateChange;
     this.onTranscription = handlers.onTranscription;
@@ -105,6 +107,7 @@ export class MyraaAudioSession {
     this.onError = handlers.onError;
     this.onMemorySync = handlers.onMemorySync;
     this.onInterrupted = handlers.onInterrupted;
+    this.onTaskEvent = handlers.onTaskEvent;
   }
 
   private setState(state: LiveState) {
@@ -294,6 +297,11 @@ export class MyraaAudioSession {
             if (this.onMemorySync) {
               this.onMemorySync(data.memories);
             }
+          }
+
+          // Context-aware avatar reaction hook for backend task lifecycle
+          if (data.type === "taskEvent" && data.phase) {
+            this.onTaskEvent?.(data.phase, data.toolName || "");
           }
 
           // Handle Tool Calling

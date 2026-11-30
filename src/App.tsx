@@ -36,6 +36,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { AudioWaveform } from "./components/AudioWaveform";
 import { MyraaSettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from "./lib/settingsStore";
 import { MyraaWakeWordDetector } from "./lib/wakeWord";
+import { avatarIntentController } from "./lib/avatar/intentController";
 
 export default function App() {
   const [state, setState] = useState<LiveState>("disconnected");
@@ -441,8 +442,19 @@ export default function App() {
 
   const handleSendCommand = async (rawText?: string) => {
     const prompt = (rawText ?? commandInput).trim();
-    if (!prompt || !sessionRef.current) return;
+    if (!prompt) return;
     if (!rawText) setCommandInput("");
+
+    // Immediate zero-latency local intent routing for avatar animations, walking, jumping, dancing, expressions
+    const localIntent = avatarIntentController.handleLocalUserText(prompt);
+    if (localIntent.matched) {
+      showToast(localIntent.actionSummary || "Animation updated");
+      if (localIntent.pureAvatarCommand && state === "disconnected") {
+        return;
+      }
+    }
+
+    if (!sessionRef.current) return;
 
     if (state === "disconnected") {
       pendingPromptRef.current = prompt;
@@ -575,6 +587,7 @@ export default function App() {
       onInterrupted: () => {
         setIsInterrupted(true);
         setCharacterState("idle");
+        avatarIntentController.onContextEvent("interrupted");
         if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
         interruptTimerRef.current = setTimeout(() => setIsInterrupted(false), 750);
       },
@@ -583,6 +596,14 @@ export default function App() {
           setUserCaption(text);
           // Auto-clear the other caption when user starts talking
           setModelCaption("");
+          const voiceIntent = avatarIntentController.handleLocalUserText(text);
+          if (!voiceIntent.matched) {
+            if (/^(hi|hello|hey|namaste|namaskar|good morning|good evening)\b/i.test(text.trim())) {
+              avatarIntentController.onContextEvent("user_greeting");
+            } else {
+              avatarIntentController.onContextEvent("user_speech_start");
+            }
+          }
           setCharacterState("thinking");
         } else if (role === "model") {
           setModelCaption((prev) => {
@@ -597,7 +618,25 @@ export default function App() {
       },
       onToolCall: (name, args, callback) => {
         console.log(`[App] Tool call triggered: ${name}`, args);
+
+        // Structured 2D character animation, movement, dance, jump & expression tools
+        const avatarTools = [
+          "play_animation",
+          "set_expression",
+          "move_character",
+          "set_gaze",
+          "queue_animation",
+          "stop_animation",
+          "reset_character_pose",
+        ];
+        if (avatarTools.includes(name)) {
+          const toolRes = avatarIntentController.executeStructuredTool(name, args || {});
+          callback(toolRes.ok ? { result: toolRes.result || "ok" } : { error: toolRes.error || "Animation error" });
+          return;
+        }
+
         setCharacterState("thinking");
+        avatarIntentController.onContextEvent("ai_reasoning");
         
         // Target: real Google Chrome / Default Browser for all tabs, searches, and sites
         if (name === "openChrome" || name === "openNewTab" || name === "openWebsite" || name === "browserOpen" || name === "browserTabAction") {
@@ -676,6 +715,15 @@ export default function App() {
         console.log("[App] WebSocket memories sync triggered:", updatedMemories);
         if (Array.isArray(updatedMemories)) {
           setMemories(updatedMemories);
+        }
+      },
+      onTaskEvent: (phase) => {
+        if (phase === "started") {
+          avatarIntentController.onContextEvent("browser_task_started");
+        } else if (phase === "completed") {
+          avatarIntentController.onContextEvent("browser_task_completed");
+        } else if (phase === "failed") {
+          avatarIntentController.onContextEvent("browser_task_failed");
         }
       }
     });
@@ -953,7 +1001,7 @@ export default function App() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="fixed top-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full border border-cyan-400/30 bg-[#080a16]/90 backdrop-blur-xl text-xs font-mono text-cyan-200 flex items-center gap-2 shadow-xl pointer-events-none"
+            className="fixed top-[72px] left-1/2 -translate-x-1/2 z-40 px-3.5 py-1 rounded-full border border-cyan-400/30 bg-[#080a16]/90 backdrop-blur-xl text-[11px] font-mono text-cyan-200 flex items-center gap-2 shadow-xl pointer-events-none"
           >
             <CheckCircle2 size={13} className="text-cyan-400" />
             <span>{statusToast}</span>
@@ -1006,10 +1054,10 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <div className="h-6 sm:h-12" />
+        <div className="h-2 sm:h-4" />
 
         {/* Live Subtitle & Dialogue HUD with legible dark scrim */}
-        <div id="cinematic-subtitles" className="w-full max-w-2xl flex flex-col items-center justify-center text-center px-4 relative z-25 mt-auto mb-3 pointer-events-none min-h-[4.5rem]">
+        <div id="cinematic-subtitles" className="w-full max-w-2xl flex flex-col items-center justify-center text-center px-4 relative z-25 mt-auto mb-1.5 pointer-events-none min-h-[2.75rem]">
           <AnimatePresence mode="wait">
             {(() => {
               const textType = modelCaption

@@ -1,0 +1,129 @@
+{
+  "backend": {
+    "manifestStatus": 200,
+    "manifestVersion": "2.0.0",
+    "layerCount": 45,
+    "agentHealthStatus": 200,
+    "agentHealth": {
+      "online": true,
+      "tool_count": 109
+    },
+    "safetyStatus": 200,
+    "cdpStatus": 200
+  },
+  "layout": {
+    "bounds": {
+      "left": 573,
+      "right": 707,
+      "top": 112,
+      "bottom": 529,
+      "scale": 0.2773
+    },
+    "subtitlesTop": 544,
+    "footerTop": 620,
+    "stageTextLen": 0,
+    "videoCount": 0,
+    "canvasCount": 1,
+    "canvasBg": "rgba(0, 0, 0, 0)"
+  },
+  "tests": {
+    "idle_60s_stability": {
+      "durationSec": 60.5,
+      "avgFps": 26.7,
+      "minFps": 22,
+      "blinksObserved": 7,
+      "idleClipsCycled": [
+        "IdleBreathing",
+        "IdleLookAround",
+        "IdleRelaxed",
+        "IdleStretch",
+        "IdleWeightShift"
+      ],
+      "maxWorldXDriftPx": 0.0,
+      "pass": true
+    },
+    "audio_lipsync": {
+      "maxMouthOpen": 1.0,
+      "visemesObserved": [
+        "A",
+        "O",
+        "smile"
+      ],
+      "silentMouthOpen": 0,
+      "silentViseme": "smile",
+      "pass": true
+    },
+    "cursor_gaze": {
+      "pass": true
+    },
+    "wave_gesture": {
+      "duringClip": "Wave",
+      "afterState": "SPEAKING",
+      "pass": true
+    },
+    "walk_locomotion": {
+      "walkLeftWorldX": -99.8,
+      "centerReturnWorldX": 0,
+      "walkRightWorldX": 185.2,
+      "pass": true
+    },
+    "walk_while_speaking": {
+      "state": "WALKING",
+      "baseClip": "WalkLeft",
+      "upperClip": "Speaking",
+      "pass": true
+    },
+    "jump_and_land": {
+      "duringState": "JUMPING",
+      "duringClip": "JumpAirborne",
+      "afterState": "IDLE",
+      "pass": true
+    },
+    "dance_10s": {
+      "duringState": "DANCING",
+      "duringClip": "DanceArmsAndFeet",
+      "after10sState": "IDLE",
+      "pass": true
+    },
+    "interruption": {
+      "immediateState": "INTERRUPTED",
+      "settledState": "IDLE",
+      "pass": true
+    },
+    "gestures_suite": {
+      "pass": true
+    },
+    "rapid_repeat_commands": {
+      "finalState": "IDLE",
+      "pass": true
+    },
+    "debug_overlay_toggle": {
+      "closedAfterSecondToggle": true,
+      "pass": true
+    },
+    "context_task_reactions": {
+      "taskStartBaseClip": "Focused",
+      "taskDoneUpperClip": "ThumbsUp",
+      "pass": true
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "screenshots": [
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\01_idle_full_layout.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\02_lipsync_speaking.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\03_gaze_left.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\04_gaze_right.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\05_wave_gesture.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\06_walk_left.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\07_walk_right.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\08_walk_while_speaking.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\09_jump_airborne.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\10_dance_mid.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\11_celebrate_gesture.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\12_expr_surprised.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\13_expr_thinking.png",
+    "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\shots\\14_debug_overlay.png"
+  ],
+  "videoPath": "D:\\myraa\\MYRAA_\\myraa-ai-assistant\\avatar_pipeline\\qa_v2\\video\\page@4d21ff3870da0f57e9acb2adbe267453.webm"
+}

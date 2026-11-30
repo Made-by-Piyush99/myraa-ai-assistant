@@ -1,18 +1,26 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "canvas": {
     "width": 1536,
     "height": 1536
   },
-  "source": "avatar_pipeline/source/character.png + See-Through PSD",
+  "source": "avatar_pipeline/source/character.png + See-Through PSD + v2 Articulation",
   "skeleton": {
     "root": [
       769,
-      591
+      1525
     ],
-    "torso": [
+    "pelvis": [
       769,
-      591
+      586
+    ],
+    "spine": [
+      769,
+      492
+    ],
+    "chest": [
+      769,
+      392
     ],
     "neck": [
       769,
@@ -21,6 +29,10 @@
     "head": [
       767,
       239
+    ],
+    "tie": [
+      769,
+      286
     ],
     "shoulder_l": [
       864,
@@ -46,9 +58,107 @@
       552,
       700
     ],
+    "hip_l": [
+      839,
+      757
+    ],
+    "knee_l": [
+      810,
+      1064
+    ],
+    "ankle_l": [
+      800,
+      1352
+    ],
+    "foot_tip_l": [
+      800,
+      1525
+    ],
+    "hip_r": [
+      696,
+      756
+    ],
+    "knee_r": [
+      726,
+      1062
+    ],
+    "ankle_r": [
+      734,
+      1355
+    ],
+    "foot_tip_r": [
+      734,
+      1526
+    ],
     "mouth": [
       770,
       218
+    ]
+  },
+  "jointLimitsDeg": {
+    "spine": [
+      -14,
+      14
+    ],
+    "chest": [
+      -16,
+      16
+    ],
+    "neck": [
+      -18,
+      18
+    ],
+    "head": [
+      -24,
+      24
+    ],
+    "shoulder_l": [
+      -145,
+      32
+    ],
+    "elbow_l": [
+      -115,
+      25
+    ],
+    "wrist_l": [
+      -42,
+      42
+    ],
+    "shoulder_r": [
+      -32,
+      145
+    ],
+    "elbow_r": [
+      -25,
+      115
+    ],
+    "wrist_r": [
+      -42,
+      42
+    ],
+    "hip_l": [
+      -48,
+      35
+    ],
+    "knee_l": [
+      -10,
+      82
+    ],
+    "ankle_l": [
+      -28,
+      32
+    ],
+    "hip_r": [
+      -35,
+      48
+    ],
+    "knee_r": [
+      -82,
+      10
+    ],
+    "ankle_r": [
+      -32,
+      28
     ]
   },
   "fingersDetected": {
@@ -155,16 +265,16 @@
       "zIndex": 0,
       "parentBone": "head",
       "visibleByDefault": true,
-      "x": 623,
+      "x": 627,
       "y": 12,
-      "width": 291,
-      "height": 689,
+      "width": 283,
+      "height": 688,
       "pivotGlobal": [
         767,
         132
       ],
       "pivotLocal": [
-        144,
+        140,
         120
       ]
     },
@@ -175,17 +285,17 @@
       "zIndex": 1,
       "parentBone": "head",
       "visibleByDefault": true,
-      "x": 842,
-      "y": 176,
-      "width": 190,
-      "height": 497,
+      "x": 846,
+      "y": 184,
+      "width": 186,
+      "height": 487,
       "pivotGlobal": [
         832,
         151
       ],
       "pivotLocal": [
-        -10,
-        -25
+        -14,
+        -33
       ]
     },
     {
@@ -196,16 +306,16 @@
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 503,
-      "y": 176,
-      "width": 192,
-      "height": 498,
+      "y": 185,
+      "width": 188,
+      "height": 487,
       "pivotGlobal": [
         702,
         151
       ],
       "pivotLocal": [
         199,
-        -25
+        -34
       ]
     },
     {
@@ -213,18 +323,18 @@
       "file": "layers/hand_l.png",
       "group": "arm_l",
       "zIndex": 3,
-      "parentBone": "forearm_l",
+      "parentBone": "wrist_l",
       "visibleByDefault": true,
-      "x": 970,
+      "x": 971,
       "y": 665,
-      "width": 112,
+      "width": 111,
       "height": 147,
       "pivotGlobal": [
         984,
         701
       ],
       "pivotLocal": [
-        14,
+        13,
         36
       ]
     },
@@ -233,18 +343,18 @@
       "file": "layers/hand_r.png",
       "group": "arm_r",
       "zIndex": 4,
-      "parentBone": "forearm_r",
+      "parentBone": "wrist_r",
       "visibleByDefault": true,
-      "x": 455,
+      "x": 456,
       "y": 665,
-      "width": 112,
-      "height": 147,
+      "width": 110,
+      "height": 146,
       "pivotGlobal": [
         552,
         700
       ],
       "pivotLocal": [
-        97,
+        96,
         35
       ]
     },
@@ -253,19 +363,19 @@
       "file": "layers/forearm_l.png",
       "group": "arm_l",
       "zIndex": 5,
-      "parentBone": "upper_arm_l",
+      "parentBone": "elbow_l",
       "visibleByDefault": true,
-      "x": 859,
-      "y": 419,
-      "width": 162,
-      "height": 283,
+      "x": 860,
+      "y": 420,
+      "width": 160,
+      "height": 282,
       "pivotGlobal": [
         892,
         449
       ],
       "pivotLocal": [
-        33,
-        30
+        32,
+        29
       ]
     },
     {
@@ -273,19 +383,19 @@
       "file": "layers/forearm_r.png",
       "group": "arm_r",
       "zIndex": 6,
-      "parentBone": "upper_arm_r",
+      "parentBone": "elbow_r",
       "visibleByDefault": true,
-      "x": 516,
-      "y": 419,
-      "width": 163,
-      "height": 283,
+      "x": 517,
+      "y": 420,
+      "width": 161,
+      "height": 282,
       "pivotGlobal": [
         645,
         449
       ],
       "pivotLocal": [
-        129,
-        30
+        128,
+        29
       ]
     },
     {
@@ -293,18 +403,18 @@
       "file": "layers/upper_arm_l.png",
       "group": "arm_l",
       "zIndex": 7,
-      "parentBone": "torso",
+      "parentBone": "shoulder_l",
       "visibleByDefault": true,
-      "x": 839,
+      "x": 840,
       "y": 287,
-      "width": 90,
-      "height": 193,
+      "width": 89,
+      "height": 192,
       "pivotGlobal": [
         864,
         307
       ],
       "pivotLocal": [
-        25,
+        24,
         20
       ]
     },
@@ -313,15 +423,135 @@
       "file": "layers/upper_arm_r.png",
       "group": "arm_r",
       "zIndex": 8,
-      "parentBone": "torso",
+      "parentBone": "shoulder_r",
       "visibleByDefault": true,
-      "x": 608,
-      "y": 287,
-      "width": 91,
-      "height": 193,
+      "x": 609,
+      "y": 288,
+      "width": 89,
+      "height": 191,
       "pivotGlobal": [
         673,
         307
+      ],
+      "pivotLocal": [
+        64,
+        19
+      ]
+    },
+    {
+      "id": "foot_l",
+      "file": "layers/foot_l.png",
+      "group": "legs",
+      "zIndex": 9,
+      "parentBone": "ankle_l",
+      "visibleByDefault": true,
+      "x": 762,
+      "y": 1336,
+      "width": 77,
+      "height": 192,
+      "pivotGlobal": [
+        800,
+        1352
+      ],
+      "pivotLocal": [
+        38,
+        16
+      ]
+    },
+    {
+      "id": "foot_r",
+      "file": "layers/foot_r.png",
+      "group": "legs",
+      "zIndex": 10,
+      "parentBone": "ankle_r",
+      "visibleByDefault": true,
+      "x": 696,
+      "y": 1339,
+      "width": 75,
+      "height": 190,
+      "pivotGlobal": [
+        734,
+        1355
+      ],
+      "pivotLocal": [
+        38,
+        16
+      ]
+    },
+    {
+      "id": "lower_leg_l",
+      "file": "layers/lower_leg_l.png",
+      "group": "legs",
+      "zIndex": 11,
+      "parentBone": "knee_l",
+      "visibleByDefault": true,
+      "x": 771,
+      "y": 1042,
+      "width": 87,
+      "height": 327,
+      "pivotGlobal": [
+        810,
+        1064
+      ],
+      "pivotLocal": [
+        39,
+        22
+      ]
+    },
+    {
+      "id": "lower_leg_r",
+      "file": "layers/lower_leg_r.png",
+      "group": "legs",
+      "zIndex": 12,
+      "parentBone": "knee_r",
+      "visibleByDefault": true,
+      "x": 677,
+      "y": 1040,
+      "width": 88,
+      "height": 332,
+      "pivotGlobal": [
+        726,
+        1062
+      ],
+      "pivotLocal": [
+        49,
+        22
+      ]
+    },
+    {
+      "id": "upper_leg_l",
+      "file": "layers/upper_leg_l.png",
+      "group": "legs",
+      "zIndex": 13,
+      "parentBone": "hip_l",
+      "visibleByDefault": true,
+      "x": 762,
+      "y": 736,
+      "width": 143,
+      "height": 351,
+      "pivotGlobal": [
+        839,
+        757
+      ],
+      "pivotLocal": [
+        77,
+        21
+      ]
+    },
+    {
+      "id": "upper_leg_r",
+      "file": "layers/upper_leg_r.png",
+      "group": "legs",
+      "zIndex": 14,
+      "parentBone": "hip_r",
+      "visibleByDefault": true,
+      "x": 631,
+      "y": 736,
+      "width": 136,
+      "height": 349,
+      "pivotGlobal": [
+        696,
+        756
       ],
       "pivotLocal": [
         65,
@@ -329,56 +559,16 @@
       ]
     },
     {
-      "id": "leg_l",
-      "file": "layers/leg_l.png",
-      "group": "legs",
-      "zIndex": 9,
-      "parentBone": "hips",
-      "visibleByDefault": true,
-      "x": 761,
-      "y": 736,
-      "width": 145,
-      "height": 792,
-      "pivotGlobal": [
-        814,
-        591
-      ],
-      "pivotLocal": [
-        53,
-        -145
-      ]
-    },
-    {
-      "id": "leg_r",
-      "file": "layers/leg_r.png",
-      "group": "legs",
-      "zIndex": 10,
-      "parentBone": "hips",
-      "visibleByDefault": true,
-      "x": 630,
-      "y": 735,
-      "width": 142,
-      "height": 794,
-      "pivotGlobal": [
-        724,
-        591
-      ],
-      "pivotLocal": [
-        94,
-        -144
-      ]
-    },
-    {
       "id": "neck_torso",
       "file": "layers/neck_torso.png",
       "group": "torso",
-      "zIndex": 11,
-      "parentBone": "torso",
+      "zIndex": 15,
+      "parentBone": "chest",
       "visibleByDefault": true,
       "x": 738,
       "y": 187,
-      "width": 63,
-      "height": 105,
+      "width": 62,
+      "height": 104,
       "pivotGlobal": [
         769,
         280
@@ -392,119 +582,159 @@
       "id": "clothes_skirt",
       "file": "layers/clothes_skirt.png",
       "group": "clothes",
-      "zIndex": 12,
-      "parentBone": "hips",
+      "zIndex": 16,
+      "parentBone": "pelvis",
       "visibleByDefault": true,
-      "x": 576,
+      "x": 577,
       "y": 551,
-      "width": 387,
-      "height": 334,
+      "width": 385,
+      "height": 333,
       "pivotGlobal": [
         769,
-        632
+        586
       ],
       "pivotLocal": [
-        193,
-        81
+        192,
+        35
       ]
     },
     {
       "id": "clothes_top",
       "file": "layers/clothes_top.png",
       "group": "clothes",
-      "zIndex": 13,
-      "parentBone": "torso",
+      "zIndex": 17,
+      "parentBone": "chest",
       "visibleByDefault": true,
       "x": 653,
       "y": 248,
       "width": 232,
-      "height": 402,
+      "height": 401,
       "pivotGlobal": [
         769,
-        591
+        392
       ],
       "pivotLocal": [
         116,
-        343
+        144
+      ]
+    },
+    {
+      "id": "tie",
+      "file": "layers/tie.png",
+      "group": "clothes",
+      "zIndex": 18,
+      "parentBone": "chest",
+      "visibleByDefault": true,
+      "x": 746,
+      "y": 271,
+      "width": 53,
+      "height": 205,
+      "pivotGlobal": [
+        769,
+        286
+      ],
+      "pivotLocal": [
+        23,
+        15
       ]
     },
     {
       "id": "ear_l",
       "file": "layers/ear_l.png",
       "group": "head",
-      "zIndex": 14,
+      "zIndex": 19,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 816,
-      "y": 164,
+      "y": 165,
       "width": 40,
-      "height": 44,
+      "height": 42,
       "pivotGlobal": [
         767,
         239
       ],
       "pivotLocal": [
         -49,
-        75
+        74
       ]
     },
     {
       "id": "ear_r",
       "file": "layers/ear_r.png",
       "group": "head",
-      "zIndex": 15,
+      "zIndex": 20,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 681,
-      "y": 165,
+      "y": 166,
       "width": 41,
-      "height": 44,
+      "height": 42,
       "pivotGlobal": [
         767,
         239
       ],
       "pivotLocal": [
         86,
-        74
+        73
       ]
     },
     {
       "id": "face_base",
       "file": "layers/face_base.png",
       "group": "head",
-      "zIndex": 16,
+      "zIndex": 21,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 688,
-      "y": 69,
+      "y": 70,
       "width": 159,
-      "height": 183,
+      "height": 181,
       "pivotGlobal": [
         767,
         239
       ],
       "pivotLocal": [
         79,
-        170
+        169
+      ]
+    },
+    {
+      "id": "cheek_blush",
+      "file": "layers/cheek_blush.png",
+      "group": "head",
+      "zIndex": 22,
+      "parentBone": "head",
+      "visibleByDefault": false,
+      "x": 709,
+      "y": 172,
+      "width": 117,
+      "height": 31,
+      "pivotGlobal": [
+        767,
+        239
+      ],
+      "pivotLocal": [
+        58,
+        67
       ]
     },
     {
       "id": "eye_white_l",
       "file": "layers/eye_white_l.png",
       "group": "eyes",
-      "zIndex": 17,
+      "zIndex": 23,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 790,
       "y": 156,
-      "width": 38,
-      "height": 25,
+      "width": 37,
+      "height": 24,
       "pivotGlobal": [
-        809,
+        808,
         168
       ],
       "pivotLocal": [
-        19,
+        18,
         12
       ]
     },
@@ -512,19 +742,19 @@
       "id": "eye_white_r",
       "file": "layers/eye_white_r.png",
       "group": "eyes",
-      "zIndex": 18,
+      "zIndex": 24,
       "parentBone": "head",
       "visibleByDefault": true,
-      "x": 708,
+      "x": 709,
       "y": 157,
-      "width": 40,
+      "width": 38,
       "height": 24,
       "pivotGlobal": [
         728,
         169
       ],
       "pivotLocal": [
-        20,
+        19,
         12
       ]
     },
@@ -532,59 +762,59 @@
       "id": "pupil_l",
       "file": "layers/pupil_l.png",
       "group": "eyes",
-      "zIndex": 19,
+      "zIndex": 25,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 793,
       "y": 156,
       "width": 26,
-      "height": 24,
+      "height": 23,
       "pivotGlobal": [
         806,
-        168
+        167
       ],
       "pivotLocal": [
         13,
-        12
+        11
       ]
     },
     {
       "id": "pupil_r",
       "file": "layers/pupil_r.png",
       "group": "eyes",
-      "zIndex": 20,
+      "zIndex": 26,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 719,
-      "y": 157,
+      "y": 158,
       "width": 25,
-      "height": 24,
+      "height": 22,
       "pivotGlobal": [
         731,
         169
       ],
       "pivotLocal": [
         12,
-        12
+        11
       ]
     },
     {
       "id": "eyelash_l",
       "file": "layers/eyelash_l.png",
       "group": "eyes",
-      "zIndex": 21,
+      "zIndex": 27,
       "parentBone": "head",
       "visibleByDefault": true,
-      "x": 786,
-      "y": 150,
-      "width": 50,
-      "height": 31,
+      "x": 787,
+      "y": 151,
+      "width": 48,
+      "height": 30,
       "pivotGlobal": [
         811,
-        165
+        166
       ],
       "pivotLocal": [
-        25,
+        24,
         15
       ]
     },
@@ -592,107 +822,107 @@
       "id": "eyelash_r",
       "file": "layers/eyelash_r.png",
       "group": "eyes",
-      "zIndex": 22,
+      "zIndex": 28,
       "parentBone": "head",
       "visibleByDefault": true,
-      "x": 698,
+      "x": 699,
       "y": 152,
-      "width": 52,
-      "height": 30,
+      "width": 50,
+      "height": 29,
       "pivotGlobal": [
         724,
-        167
+        166
       ],
       "pivotLocal": [
-        26,
-        15
+        25,
+        14
       ]
     },
     {
       "id": "eye_closed_l",
       "file": "layers/eye_closed_l.png",
       "group": "eyes",
-      "zIndex": 23,
+      "zIndex": 29,
       "parentBone": "head",
       "visibleByDefault": false,
-      "x": 788,
-      "y": 162,
-      "width": 49,
-      "height": 17,
+      "x": 789,
+      "y": 167,
+      "width": 48,
+      "height": 12,
       "pivotGlobal": [
-        812,
-        170
+        813,
+        173
       ],
       "pivotLocal": [
         24,
-        8
+        6
       ]
     },
     {
       "id": "eye_closed_r",
       "file": "layers/eye_closed_r.png",
       "group": "eyes",
-      "zIndex": 24,
+      "zIndex": 30,
       "parentBone": "head",
       "visibleByDefault": false,
       "x": 697,
-      "y": 163,
-      "width": 51,
-      "height": 17,
+      "y": 167,
+      "width": 50,
+      "height": 12,
       "pivotGlobal": [
         722,
-        171
+        173
       ],
       "pivotLocal": [
         25,
-        8
+        6
       ]
     },
     {
       "id": "eyebrow_l",
       "file": "layers/eyebrow_l.png",
       "group": "eyes",
-      "zIndex": 25,
+      "zIndex": 31,
       "parentBone": "head",
       "visibleByDefault": true,
-      "x": 785,
+      "x": 788,
       "y": 137,
-      "width": 46,
-      "height": 10,
+      "width": 34,
+      "height": 8,
       "pivotGlobal": [
-        808,
-        142
+        805,
+        141
       ],
       "pivotLocal": [
-        23,
-        5
+        17,
+        4
       ]
     },
     {
       "id": "eyebrow_r",
       "file": "layers/eyebrow_r.png",
       "group": "eyes",
-      "zIndex": 26,
+      "zIndex": 32,
       "parentBone": "head",
       "visibleByDefault": true,
-      "x": 710,
-      "y": 138,
-      "width": 40,
-      "height": 10,
+      "x": 714,
+      "y": 139,
+      "width": 33,
+      "height": 7,
       "pivotGlobal": [
         730,
-        143
+        142
       ],
       "pivotLocal": [
-        20,
-        5
+        16,
+        3
       ]
     },
     {
       "id": "nose",
       "file": "layers/nose.png",
       "group": "head",
-      "zIndex": 27,
+      "zIndex": 33,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 764,
@@ -712,7 +942,7 @@
       "id": "mouth_smile",
       "file": "layers/mouth_smile.png",
       "group": "mouth",
-      "zIndex": 28,
+      "zIndex": 34,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 753,
@@ -732,19 +962,19 @@
       "id": "mouth_neutral",
       "file": "layers/mouth_neutral.png",
       "group": "mouth",
-      "zIndex": 29,
+      "zIndex": 35,
       "parentBone": "head",
       "visibleByDefault": false,
-      "x": 756,
+      "x": 758,
       "y": 215,
-      "width": 29,
-      "height": 13,
+      "width": 25,
+      "height": 11,
       "pivotGlobal": [
         770,
         218
       ],
       "pivotLocal": [
-        14,
+        12,
         3
       ]
     },
@@ -752,93 +982,73 @@
       "id": "mouth_A",
       "file": "layers/mouth_A.png",
       "group": "mouth",
-      "zIndex": 30,
+      "zIndex": 36,
       "parentBone": "head",
       "visibleByDefault": false,
-      "x": 751,
-      "y": 209,
-      "width": 38,
-      "height": 30,
+      "x": 755,
+      "y": 211,
+      "width": 30,
+      "height": 22,
       "pivotGlobal": [
         770,
         218
       ],
       "pivotLocal": [
-        19,
-        9
+        15,
+        7
       ]
     },
     {
       "id": "mouth_E",
       "file": "layers/mouth_E.png",
       "group": "mouth",
-      "zIndex": 31,
+      "zIndex": 37,
       "parentBone": "head",
       "visibleByDefault": false,
-      "x": 749,
-      "y": 210,
-      "width": 42,
-      "height": 23,
+      "x": 754,
+      "y": 211,
+      "width": 33,
+      "height": 18,
       "pivotGlobal": [
         770,
         218
       ],
       "pivotLocal": [
-        21,
-        8
+        16,
+        7
       ]
     },
     {
       "id": "mouth_I",
       "file": "layers/mouth_I.png",
       "group": "mouth",
-      "zIndex": 32,
+      "zIndex": 38,
       "parentBone": "head",
       "visibleByDefault": false,
-      "x": 750,
-      "y": 210,
-      "width": 40,
-      "height": 20,
+      "x": 754,
+      "y": 211,
+      "width": 32,
+      "height": 16,
       "pivotGlobal": [
         770,
         218
       ],
       "pivotLocal": [
-        20,
-        8
+        16,
+        7
       ]
     },
     {
       "id": "mouth_O",
       "file": "layers/mouth_O.png",
       "group": "mouth",
-      "zIndex": 33,
-      "parentBone": "head",
-      "visibleByDefault": false,
-      "x": 756,
-      "y": 204,
-      "width": 29,
-      "height": 31,
-      "pivotGlobal": [
-        770,
-        218
-      ],
-      "pivotLocal": [
-        14,
-        14
-      ]
-    },
-    {
-      "id": "mouth_U",
-      "file": "layers/mouth_U.png",
-      "group": "mouth",
-      "zIndex": 34,
+      "zIndex": 39,
       "parentBone": "head",
       "visibleByDefault": false,
       "x": 759,
       "y": 207,
-      "width": 23,
-      "height": 24,
+      "width": 22,
+      "height": 23,
       "pivotGlobal": [
         770,
         218
@@ -849,43 +1059,103 @@
       ]
     },
     {
+      "id": "mouth_U",
+      "file": "layers/mouth_U.png",
+      "group": "mouth",
+      "zIndex": 40,
+      "parentBone": "head",
+      "visibleByDefault": false,
+      "x": 761,
+      "y": 209,
+      "width": 18,
+      "height": 19,
+      "pivotGlobal": [
+        770,
+        218
+      ],
+      "pivotLocal": [
+        9,
+        9
+      ]
+    },
+    {
+      "id": "mouth_MBP",
+      "file": "layers/mouth_MBP.png",
+      "group": "mouth",
+      "zIndex": 41,
+      "parentBone": "head",
+      "visibleByDefault": false,
+      "x": 756,
+      "y": 214,
+      "width": 28,
+      "height": 12,
+      "pivotGlobal": [
+        770,
+        218
+      ],
+      "pivotLocal": [
+        14,
+        4
+      ]
+    },
+    {
+      "id": "mouth_FV",
+      "file": "layers/mouth_FV.png",
+      "group": "mouth",
+      "zIndex": 42,
+      "parentBone": "head",
+      "visibleByDefault": false,
+      "x": 758,
+      "y": 213,
+      "width": 24,
+      "height": 11,
+      "pivotGlobal": [
+        770,
+        218
+      ],
+      "pivotLocal": [
+        12,
+        5
+      ]
+    },
+    {
       "id": "front_hair",
       "file": "layers/front_hair.png",
       "group": "hair",
-      "zIndex": 35,
+      "zIndex": 43,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 672,
-      "y": 22,
+      "y": 23,
       "width": 190,
-      "height": 192,
+      "height": 191,
       "pivotGlobal": [
         767,
         91
       ],
       "pivotLocal": [
         95,
-        69
+        68
       ]
     },
     {
       "id": "hair_ribbon",
       "file": "layers/hair_ribbon.png",
       "group": "hair",
-      "zIndex": 36,
+      "zIndex": 44,
       "parentBone": "head",
       "visibleByDefault": true,
       "x": 646,
-      "y": 108,
+      "y": 109,
       "width": 27,
-      "height": 81,
+      "height": 80,
       "pivotGlobal": [
         682,
         122
       ],
       "pivotLocal": [
         36,
-        14
+        13
       ]
     }
   ]

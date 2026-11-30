@@ -22,5 +22,14 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "avatar_pipeline",
+    "dist",
+    "dist-electron",
+    "release",
+    "agent_dist",
+    ".venv_avatar"
+  ]
 }

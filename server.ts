@@ -361,7 +361,7 @@ async function callDesktopAgent(
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
   
   app.use(express.json());
 
@@ -1124,7 +1124,11 @@ async function startServer() {
         "   - SMART ROUTING RULE (CRITICAL): For ANY web page interaction, form filling, clicking links/buttons, or reading page content, ALWAYS prefer the Browser Tools (`browser_navigate`, `browser_get_elements`, `browser_click`, `browser_type`) FIRST because DOM/Accessibility IDs (`m1`, `m2`...) are fast, token-efficient, and resolution-independent! Use OS Mouse/Cursor tools (`screen_capture`, `mouse_move`, `mouse_click`, `mouse_drag`, `mouse_scroll`, `keyboard_type`, `keyboard_hotkey`) ONLY for native desktop apps, OS dialogs, system UI, or when TECH explicitly asks to move/use the OS mouse cursor.\n" +
         "   - CONFIRMATION GATE (MANDATORY): Before any high-stakes or sensitive action — payments, checkout/buy buttons, password/login submissions, permanent file deletion (`deleteFile`), critical system settings changes, or shutdown/restart — STOP and ask TECH out loud for confirmation first! If a tool returns `requires_confirmation: true` with a `confirm_token`, read the action clearly to TECH and ONLY re-invoke with `confirmed=true` & `confirm_token` once TECH explicitly agrees.\n" +
         "   - NO CAPTCHA BYPASS: Never attempt to click through, solve, or bypass CAPTCHAs, reCAPTCHA, hCaptcha, Cloudflare Turnstile, or 'verify you are human' prompts. If detected, stop immediately and ask TECH to complete the check manually.\n" +
-        "   - EMERGENCY KILL SWITCH: TECH can halt all automation instantly via `Ctrl+Shift+Esc`, `Esc` during automation, moving the cursor to the top-left `(0, 0)` screen corner, or saying stop (`emergency_stop`). If stopped, wait until TECH confirms resuming (`resume_automation`).";
+        "   - EMERGENCY KILL SWITCH: TECH can halt all automation instantly via `Ctrl+Shift+Esc`, `Esc` during automation, moving the cursor to the top-left `(0, 0)` screen corner, or saying stop (`emergency_stop`). If stopped, wait until TECH confirms resuming (`resume_automation`).\n" +
+        "16. EXPRESSIVE 2D AVATAR ANIMATION & BODY LANGUAGE:\n" +
+        "   - You control your full-body 2D skeletal anime avatar on screen with real-time tools: `play_animation`, `set_expression`, `move_character`, `set_gaze`, `queue_animation`, `stop_animation`, `reset_character_pose`.\n" +
+        "   - Whenever TECH asks you to walk (`WalkLeft`, `WalkRight`, `move_character`), jump (`JumpStart`, repeatCount), dance (`DanceBasic`/`DanceHappy`/`DanceArmsAndFeet`), wave, nod, clap, thumbs up, celebrate, smile, look left/right, or stop/reset, execute the corresponding avatar tool immediately while replying warmly!\n" +
+        "   - Use subtle natural expressions (`cheerful`, `curious`, `thinking`, `surprised`, `focused`, `concerned`) when appropriate so your body language matches the conversation seamlessly.";
 
       const finalInstructions = formatSystemInstructionsWithMemories(baseInstructions, memories);
 
@@ -2101,6 +2105,83 @@ async function startServer() {
                     },
                     required: ["action", "details"]
                   }
+                },
+                // --- Expressive 2D Avatar Skeletal Animation Tools ---
+                {
+                  name: "play_animation",
+                  description: "Perform a skeletal 2D character animation clip (e.g. Wave, NodYes, ShakeHeadNo, Clap, PointLeft, PointRight, ThumbsUp, Explain, Celebrate, Bow, Shrug, DanceBasic, DanceHappy, DanceSideStep, DanceArmsAndFeet, DanceFreestyle, JumpStart, WalkLeft, WalkRight, WalkInPlace, Run, Greeting, Thinking).",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING, description: "Exact supported animation clip name." },
+                      duration: { type: Type.NUMBER, description: "Optional duration in seconds (0.3 to 30)." },
+                      speed: { type: Type.NUMBER, description: "Optional playback speed multiplier (0.5 to 2.0)." },
+                      repeat: { type: Type.INTEGER, description: "Optional repeat count (1 to 10)." }
+                    },
+                    required: ["name"]
+                  }
+                },
+                {
+                  name: "set_expression",
+                  description: "Smoothly transition the avatar's facial expression.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      expression: { type: Type.STRING, enum: ["neutral", "happy", "cheerful", "curious", "thinking", "surprised", "confused", "focused", "excited", "calm", "concerned"], description: "Target expression." },
+                      intensity: { type: Type.NUMBER, description: "Blend intensity (0.0 to 1.0)." }
+                    },
+                    required: ["expression"]
+                  }
+                },
+                {
+                  name: "move_character",
+                  description: "Walk the 2D avatar left, right, or back to center inside the avatar stage.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      direction: { type: Type.STRING, enum: ["left", "right", "center"], description: "Target direction." },
+                      distance: { type: Type.NUMBER, description: "Normalized distance fraction (0.1 to 1.0)." },
+                      speed: { type: Type.NUMBER, description: "Walk speed multiplier (0.5 to 1.8)." }
+                    },
+                    required: ["direction"]
+                  }
+                },
+                {
+                  name: "set_gaze",
+                  description: "Direct the avatar's eye gaze toward normalized (x, y) coordinates in [-1..1].",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      x: { type: Type.NUMBER, description: "Horizontal gaze (-1 left to +1 right)." },
+                      y: { type: Type.NUMBER, description: "Vertical gaze (-1 up to +1 down)." }
+                    },
+                    required: ["x", "y"]
+                  }
+                },
+                {
+                  name: "queue_animation",
+                  description: "Queue a sequence of animation clips (max 8) to play smoothly one after another.",
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      sequence: {
+                        type: Type.ARRAY,
+                        items: { type: Type.STRING },
+                        description: "Ordered list of clip names, e.g. ['Greeting', 'DanceHappy']."
+                      }
+                    },
+                    required: ["sequence"]
+                  }
+                },
+                {
+                  name: "stop_animation",
+                  description: "Stop active gesture/dance/locomotion animation cleanly and return to idle.",
+                  parameters: { type: Type.OBJECT, properties: {} }
+                },
+                {
+                  name: "reset_character_pose",
+                  description: "Smoothly return the avatar to center resting idle posture.",
+                  parameters: { type: Type.OBJECT, properties: {} }
                 }
               ]
             }
@@ -2226,9 +2307,11 @@ async function startServer() {
                     }
 
                     console.log(`[Desktop Agent] Routing ${fc.name} -> ${toolName} to Python backend...`);
+                    try { clientWs.send(JSON.stringify({ type: "taskEvent", phase: "started", toolName })); } catch {}
                     const agentResult = await callDesktopAgent(toolName, toolArgs);
 
                     if (agentResult.ok) {
+                      try { clientWs.send(JSON.stringify({ type: "taskEvent", phase: "completed", toolName })); } catch {}
                       let output: any = agentResult.result ?? { result: "Done." };
                       // If screenshot tool returned image_base64, push visual frame into live session
                       // and strip raw base64 out of JSON tool response so we don't blow token limits.
@@ -2253,6 +2336,7 @@ async function startServer() {
                         }]
                       });
                     } else {
+                      try { clientWs.send(JSON.stringify({ type: "taskEvent", phase: "failed", toolName })); } catch {}
                       const errMsg = agentResult.error || "Desktop agent error.";
                       console.error(`[Desktop Agent] Error for ${fc.name}:`, errMsg);
                       session.sendToolResponse({

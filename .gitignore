@@ -16,6 +16,9 @@ __pycache__/
 .venv_avatar/
 avatar_pipeline/see_through_raw/
 avatar_pipeline/qa_output/
+avatar_pipeline/qa_v2/video/
+avatar_pipeline/qa_v2/*.mp4
+avatar_pipeline/qa_v2/probe_*.png
 
 # Heavy executables (exceeds GitHub 100MB limit)
 *.exe
