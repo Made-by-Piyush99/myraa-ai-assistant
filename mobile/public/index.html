@@ -1,254 +1,372 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="cyan">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#07070a" />
+  <meta name="theme-color" content="#070811" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>MYRAA — Mobile Voice & AI Companion</title>
-  <link rel="stylesheet" href="style.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <title>MYRAA 2.0 — Mobile Voice &amp; 3D AI Companion</title>
+
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/style.css" />
+
+  <!-- ESM Import Map for Lazy 3D VRM Avatar & Browser Direct Gemini Live -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.187.0",
+      "three/examples/jsm/loaders/GLTFLoader.js": "https://esm.sh/three@0.187.0/examples/jsm/loaders/GLTFLoader.js",
+      "three/examples/jsm/controls/OrbitControls.js": "https://esm.sh/three@0.187.0/examples/jsm/controls/OrbitControls.js",
+      "@pixiv/three-vrm": "https://esm.sh/@pixiv/three-vrm@3.6.0?deps=three@0.187.0",
+      "@google/genai": "https://esm.sh/@google/genai@2.8.0"
+    }
+  }
+  </script>
 </head>
 <body>
+  <!-- Semantic Skip Link -->
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Polished Preloader -->
+  <div id="appPreloader" class="preloader-overlay" role="progressbar" aria-label="Loading MYRAA 2.0" aria-valuenow="25" aria-valuemin="0" aria-valuemax="100">
+    <div class="preloader-inner">
+      <div class="preloader-ring"></div>
+      <div class="preloader-brand">MYRAA <span class="preloader-v2">v2.0</span></div>
+      <div id="preloaderStatus" class="preloader-status">Initializing Holographic Obsidian Core...</div>
+    </div>
+  </div>
+
+  <!-- Offline Status Banner -->
+  <div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
+    Offline mode — cached shell active. Connect internet to talk with Myraa.
+  </div>
+
   <div class="mobile-container">
-    <!-- Top Bar -->
+    <!-- Holographic Obsidian Top HUD -->
     <header class="top-bar">
       <div class="brand">
         <span class="brand-title">MYRAA</span>
-        <span class="brand-badge">VOICE</span>
+        <span class="brand-badge">v2.0</span>
+        <span id="runtimeModeChip" class="runtime-chip" title="Connection Mode">Live</span>
       </div>
-      <div class="header-actions">
-        <!-- Audio Output Mode Toggle: Loudspeaker vs Call Earpiece -->
-        <button id="btnSpeakerToggle" class="header-pill-btn speaker-pill" aria-label="Audio Output Mode">
-          <span id="speakerIcon">🔊</span>
-          <span id="speakerLabel">Speaker</span>
+
+      <nav class="header-actions" aria-label="Quick HUD Controls">
+        <!-- 3D VRM vs Video Avatar Toggle -->
+        <button id="btnAvatarMode" class="header-pill-btn avatar-pill" aria-label="Switch between Video and 3D Avatar" title="Switch Avatar Mode">
+          <span id="avatarModeIcon">🎬</span>
+          <span id="avatarModeLabel">Video</span>
         </button>
 
-        <!-- Memory Dashboard Trigger -->
-        <button id="btnOpenMemories" class="header-pill-btn" aria-label="Memories">
-          <span>🧠 Memories</span>
+        <!-- Memory Core Trigger -->
+        <button id="btnOpenMemories" class="header-pill-btn" aria-label="Open Memory Core">
+          <span>🧠</span>
           <span id="headerMemCount" class="badge-count">0</span>
         </button>
+
         <!-- Settings Trigger -->
-        <button id="btnSettings" class="icon-btn" aria-label="Settings">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <button id="btnSettings" class="icon-btn" aria-label="Settings and Configuration">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
         </button>
-      </div>
+      </nav>
     </header>
 
-    <!-- Center Stage: Holographic Video Avatar & Particle Canvas -->
-    <main class="visualizer-stage">
-      <canvas id="visualizerCanvas"></canvas>
-      
+    <!-- Center Stage: Holographic Video + Lazy 3D VRM Avatar & Particle Canvas -->
+    <main id="main-content" class="visualizer-stage">
+      <canvas id="visualizerCanvas" aria-hidden="true"></canvas>
+
       <div class="avatar-ring-container">
-        <!-- Character Video Avatar (Desktop parity: Idle, Thinking, Talking) -->
-        <div class="avatar-video-wrapper">
-          <div class="ambient-glow-circle" id="ambientGlow"></div>
+        <div class="ambient-glow-circle" id="ambientGlow" aria-hidden="true"></div>
 
-          <video
-            id="videoIdle"
-            src="/assets/idle.mp4"
-            loop
-            muted
-            playsinline
-            autoplay
-            class="character-video active"
-          ></video>
-
-          <video
-            id="videoThinking"
-            src="/assets/thinking.mp4"
-            loop
-            muted
-            playsinline
-            class="character-video"
-          ></video>
-
-          <video
-            id="videoTalking"
-            src="/assets/talking.mp4"
-            loop
-            muted
-            playsinline
-            class="character-video"
-          ></video>
+        <!-- Mode A: Instant Video Avatar (Idle / Thinking / Talking) -->
+        <div id="videoAvatarWrap" class="avatar-video-wrapper">
+          <video id="videoIdle" src="/assets/idle.mp4" loop muted playsinline autoplay class="character-video active"></video>
+          <video id="videoThinking" src="/assets/thinking.mp4" loop muted playsinline class="character-video"></video>
+          <video id="videoTalking" src="/assets/talking.mp4" loop muted playsinline class="character-video"></video>
         </div>
 
-        <div class="status-indicator">
+        <!-- Mode B: Interactive 3D VRM Avatar (Desktop 2.0 Parity) -->
+        <div id="vrmAvatarWrap" class="vrm-stage-wrapper hidden">
+          <div id="vrmCanvasHost" class="vrm-canvas-host" aria-label="Interactive 3D MYRAA Avatar"></div>
+          <div id="vrmLoaderOverlay" class="vrm-loader-overlay hidden">
+            <div class="vrm-loader-label">Loading 3D VRM Model... <span id="vrmLoadPct">0%</span></div>
+            <div class="vrm-progress-track">
+              <div id="vrmLoadBar" class="vrm-progress-fill"></div>
+            </div>
+          </div>
+          <div id="vrmGestureStrip" class="vrm-gesture-strip hidden">
+            <button type="button" class="vrm-chip" data-gesture="wave">👋 Wave</button>
+            <button type="button" class="vrm-chip" data-gesture="happy">✨ Smile</button>
+            <button type="button" class="vrm-chip" data-gesture="nod">🌸 Nod</button>
+          </div>
+        </div>
+
+        <!-- Live Status & Green Speaking Dot HUD -->
+        <div class="status-indicator" role="status" aria-live="polite">
           <span id="statusDot" class="status-dot"></span>
-          <span id="statusText" class="status-label">Tap to Connect</span>
+          <span id="statusText" class="status-label">Tap Mic or Type Below</span>
           <span id="speakingBadge" class="speaking-badge hidden">
             <span class="live-pulse-dot"></span>
             <span>Speaking</span>
           </span>
+          <span id="activeModelChip" class="model-chip">3.8 Live</span>
         </div>
       </div>
+
+      <!-- Floating YouTube Mini-Player Card -->
+      <div id="ytPlayerCard" class="yt-player-card hidden">
+        <div class="yt-player-header">
+          <div class="yt-player-title">
+            <span class="yt-badge">▶️ YouTube</span>
+            <span id="ytTrackTitle" class="yt-track-name">Now Playing</span>
+          </div>
+          <button id="btnCloseYt" class="yt-close-btn" aria-label="Close YouTube Player">&times;</button>
+        </div>
+        <div class="yt-frame-wrapper">
+          <iframe id="ytIframe" src="" allow="autoplay; encrypted-media" allowfullscreen title="YouTube Music Player"></iframe>
+        </div>
+      </div>
+
+      <!-- Collapsible Chat History Drawer -->
+      <aside id="chatDrawer" class="chat-drawer hidden" aria-label="Conversation History">
+        <div class="chat-drawer-header">
+          <div class="chat-drawer-title">
+            <span>💬 Myraa Conversation</span>
+            <span id="chatModelBadge" class="model-chip">Gemini 4</span>
+          </div>
+          <div class="chat-drawer-actions">
+            <button id="btnClearChat" class="mini-ghost-btn" title="Clear Chat">Clear</button>
+            <button id="btnCloseChatDrawer" class="close-btn" aria-label="Close Chat History">&times;</button>
+          </div>
+        </div>
+        <div id="chatMessagesList" class="chat-messages-list"></div>
+      </aside>
     </main>
 
-    <!-- Floating YouTube Mini-Player Card (Appears on playYouTubeMusic) -->
-    <div id="ytPlayerCard" class="yt-player-card hidden">
-      <div class="yt-player-header">
-        <div class="yt-player-title">
-          <span class="yt-badge">▶️ YouTube</span>
-          <span id="ytTrackTitle" class="yt-track-name">Now Playing</span>
-        </div>
-        <button id="btnCloseYt" class="yt-close-btn">&times;</button>
-      </div>
-      <div class="yt-frame-wrapper">
-        <iframe id="ytIframe" src="" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-      </div>
-    </div>
-
-    <!-- Transcript / Caption Bubble -->
-    <section class="caption-container">
-      <div id="captionCard" class="caption-card hidden">
+    <!-- Live Subtitle Card -->
+    <section class="caption-container" aria-label="Live Captions">
+      <div id="captionCard" class="caption-card">
         <div class="caption-header">
-          <span class="caption-speaker">🌸 Myraa</span>
+          <span class="caption-speaker" id="captionSpeaker">🌸 Myraa</span>
+          <button id="btnExpandChat" class="caption-history-btn" type="button">💬 History</button>
         </div>
-        <p id="captionText" class="caption-text">"Namaste TECH! Me aapki companion Myraa hu. Kahiye me aapki kya madad karu?"</p>
+        <p id="captionText" class="caption-text" aria-live="polite">
+          "Namaste TECH! Main aapki companion Myraa hu — call karo ya niche message type karo!"
+        </p>
       </div>
     </section>
 
-    <!-- Bottom Controls -->
+    <!-- Ergonomic Bottom Control Deck -->
     <footer class="bottom-controls">
-      <!-- Output Mode Switcher: Loudspeaker vs Earpiece Phone Call -->
-      <div class="call-mode-row">
-        <button id="btnCallSpeakerToggle" class="mode-pill-btn" aria-label="Audio Output Mode">
+      <!-- 24-Bar 60FPS Audio-Reactive Waveform -->
+      <canvas id="waveformCanvas" class="waveform-canvas" width="240" height="32" aria-hidden="true"></canvas>
+
+      <!-- Compact Action Chips Row -->
+      <div class="quick-controls-row">
+        <button id="btnCallSpeakerToggle" class="mode-pill-btn" type="button" aria-label="Toggle Loudspeaker or Earpiece">
           <span id="callSpeakerIcon">🔊</span>
-          <span id="callSpeakerText">Loudspeaker</span>
+          <span id="callSpeakerText">Speaker</span>
+        </button>
+        <button id="btnMuteMic" class="mode-pill-btn hidden" type="button" aria-label="Mute Microphone">
+          <span id="muteMicIcon">🎙️</span>
+          <span id="muteMicText">Mic On</span>
+        </button>
+        <button id="btnLangToggle" class="mode-pill-btn" type="button" aria-label="Switch Conversation Language">
+          <span>🌐</span>
+          <span id="langLabel">Hinglish</span>
+        </button>
+        <button id="btnChatToggle" class="mode-pill-btn" type="button" aria-label="Toggle Chat Drawer">
+          <span>💬</span>
+          <span>Chat</span>
         </button>
       </div>
 
-      <!-- Waveform Bars -->
-      <div id="waveBars" class="waveform-container">
-        <div class="wave-bar"></div>
-        <div class="wave-bar"></div>
-        <div class="wave-bar"></div>
-        <div class="wave-bar"></div>
-        <div class="wave-bar"></div>
-        <div class="wave-bar"></div>
-        <div class="wave-bar"></div>
+      <!-- Unified Call Orb + Text Command Deck -->
+      <div class="command-deck">
+        <button id="btnToggleCall" class="call-btn idle" type="button" aria-label="Start or End Voice Call">
+          <svg id="iconMic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+          <svg id="iconHangup" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-6-6 19.8 19.8 0 0 1-3.11-8.69A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" />
+            <line x1="23" x2="1" y1="1" y2="23" />
+          </svg>
+        </button>
+
+        <form id="chatForm" class="chat-input-form">
+          <input
+            type="text"
+            id="inputChatPrompt"
+            class="chat-input"
+            placeholder="Hinglish me type karein ya song bolen..."
+            autocomplete="off"
+            aria-label="Send message to Myraa"
+          />
+          <button id="btnSendChat" class="send-btn" type="submit" aria-label="Send Message">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+          </button>
+        </form>
       </div>
-
-      <!-- Main Action Button -->
-      <button id="btnToggleCall" class="call-btn idle" aria-label="Toggle Call">
-        <div class="call-btn-inner">
-          <svg id="iconMic" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-          <svg id="iconHangup" class="hidden" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-6-6 19.8 19.8 0 0 1-3.11-8.69A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" x2="1" y1="1" y2="23"/></svg>
-        </div>
-      </button>
-
-      <div class="call-hint" id="callHint">Tap to start voice call</div>
     </footer>
   </div>
 
-  <!-- Settings Modal with Tabs -->
-  <div id="settingsModal" class="modal-overlay hidden">
+  <!-- Settings & Configuration Modal (v2.0) -->
+  <div id="settingsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>⚙️ Settings & Configuration</h3>
-        <button id="btnCloseSettings" class="close-btn">&times;</button>
+        <h3 id="settingsModalTitle">⚙️ MYRAA v2.0 Settings</h3>
+        <button id="btnCloseSettings" class="close-btn" aria-label="Close Settings">&times;</button>
       </div>
 
-      <!-- Tab Navigation -->
-      <div class="modal-tabs">
-        <button class="tab-btn active" data-tab="tabApi">🔑 API & Test</button>
-        <button class="tab-btn" data-tab="tabVoice">🎙️ Voice</button>
-        <button class="tab-btn" data-tab="tabInfo">ℹ️ System</button>
+      <div class="modal-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tabApi" role="tab" aria-selected="true">🔑 API</button>
+        <button class="tab-btn" data-tab="tabAvatar" role="tab" aria-selected="false">🎭 Avatar</button>
+        <button class="tab-btn" data-tab="tabVoice" role="tab" aria-selected="false">🎙️ Voice</button>
+        <button class="tab-btn" data-tab="tabInfo" role="tab" aria-selected="false">ℹ️ System</button>
       </div>
 
-      <!-- Tab 1: API Key & Live Test -->
+      <!-- Tab 1: API Key & Live Connection Test -->
       <div id="tabApi" class="tab-content active">
         <label for="inputApiKey">Google Gemini API Key:</label>
         <div class="input-with-action">
-          <input type="password" id="inputApiKey" placeholder="Enter Gemini API Key..." />
-          <button id="btnToggleKeyVis" class="sub-btn" type="button">👁️</button>
+          <input type="password" id="inputApiKey" placeholder="AIzaSy... or AQ..." />
+          <button id="btnToggleKeyVis" class="sub-btn" type="button" aria-label="Show or hide key">👁️</button>
         </div>
-        <p class="modal-hint">Key is stored locally on this device in <code>secrets.json</code>.</p>
+        <p class="modal-hint" id="keyStorageHint">Saved locally on your device &amp; browser. Never committed to GitHub.</p>
 
-        <!-- Live API Test Action -->
         <div class="api-test-section">
-          <button id="btnTestKey" class="action-btn secondary">
+          <button id="btnTestKey" class="action-btn secondary" type="button">
             <span id="testBtnSpinner" class="spinner hidden"></span>
             <span>🧪 Test Connection</span>
           </button>
           <div id="testResultBox" class="test-result-box hidden"></div>
         </div>
 
-        <button id="btnSaveKey" class="action-btn primary" style="margin-top: 14px;">💾 Save Key</button>
+        <button id="btnSaveKey" class="action-btn primary" type="button" style="margin-top: 12px;">💾 Save &amp; Activate Key</button>
       </div>
 
-      <!-- Tab 2: Voice Selection -->
+      <!-- Tab 2: Avatar & Holographic Theme -->
+      <div id="tabAvatar" class="tab-content">
+        <p class="tab-desc">Choose how Myraa appears on screen:</p>
+        <div class="avatar-mode-grid">
+          <button type="button" class="avatar-choice-card active" data-avatar-choice="video">
+            <div class="choice-title">🎬 Video Avatar (Fast)</div>
+            <div class="choice-desc">Instant load anime loops (Idle, Thinking, Talking). Best for mobile data &amp; battery.</div>
+          </button>
+          <button type="button" class="avatar-choice-card" data-avatar-choice="vrm">
+            <div class="choice-title">✨ 3D VRM Avatar (v2.0)</div>
+            <div class="choice-desc">Full 3D anime character with real-time lip-sync, eye gaze, blinking &amp; touch drag.</div>
+          </button>
+        </div>
+
+        <p class="tab-desc" style="margin-top: 16px;">Holographic Obsidian Aura Theme:</p>
+        <div class="theme-swatch-row">
+          <button type="button" class="theme-chip active" data-theme-choice="cyan">Cyan</button>
+          <button type="button" class="theme-chip" data-theme-choice="violet">Violet</button>
+          <button type="button" class="theme-chip" data-theme-choice="emerald">Emerald</button>
+          <button type="button" class="theme-chip" data-theme-choice="rose">Rose</button>
+          <button type="button" class="theme-chip" data-theme-choice="gold">Gold</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: Voice & Language -->
       <div id="tabVoice" class="tab-content">
-        <p class="tab-desc">Choose Myraa's voice persona for voice calls:</p>
+        <p class="tab-desc">Default Conversation Language:</p>
+        <div class="lang-choice-row">
+          <button type="button" class="lang-chip active" data-lang-choice="hinglish">Hinglish (Default)</button>
+          <button type="button" class="lang-chip" data-lang-choice="hindi">Hindi</button>
+          <button type="button" class="lang-chip" data-lang-choice="english">English</button>
+        </div>
+
+        <p class="tab-desc" style="margin-top: 14px;">Choose Myraa's Live Voice Persona:</p>
         <div class="voice-grid">
           <div class="voice-card active" data-voice="Aoede">
             <div class="voice-name">🌸 Aoede (Default)</div>
-            <div class="voice-desc">Sweet, soft-spoken anime companion voice. Warm and affectionate.</div>
+            <div class="voice-desc">Sweet, soft-spoken anime companion voice. Warm &amp; affectionate.</div>
           </div>
           <div class="voice-card" data-voice="Puck">
             <div class="voice-name">✨ Puck</div>
-            <div class="voice-desc">Energetic, cheerful, playful, and expressive tone.</div>
+            <div class="voice-desc">Energetic, cheerful, playful &amp; expressive tone.</div>
           </div>
           <div class="voice-card" data-voice="Kore">
             <div class="voice-name">🍃 Kore</div>
-            <div class="voice-desc">Calm, soothing, polite, and reassuring gentle tone.</div>
+            <div class="voice-desc">Calm, soothing, polite &amp; reassuring gentle tone.</div>
           </div>
           <div class="voice-card" data-voice="Fenrir">
             <div class="voice-name">🐺 Fenrir</div>
-            <div class="voice-desc">Deep, confident, direct, and authoritative voice.</div>
+            <div class="voice-desc">Deep, confident, direct &amp; steady tone.</div>
           </div>
           <div class="voice-card" data-voice="Charon">
             <div class="voice-name">🌌 Charon</div>
             <div class="voice-desc">Smooth, mature, classic conversational voice.</div>
           </div>
         </div>
-        <button id="btnSaveVoice" class="action-btn primary" style="margin-top: 16px;">Save Voice</button>
+        <button id="btnSaveVoice" class="action-btn primary" type="button" style="margin-top: 14px;">Save Voice &amp; Language</button>
       </div>
 
-      <!-- Tab 3: System Diagnostics -->
+      <!-- Tab 4: System Diagnostics & PWA -->
       <div id="tabInfo" class="tab-content">
         <div class="info-list">
+          <div class="info-item">
+            <span>Version:</span>
+            <code>v2.0.0</code>
+          </div>
           <div class="info-item">
             <span>Live Voice Model:</span>
             <code>gemini-3.8-live</code>
           </div>
           <div class="info-item">
-            <span>Fast Gen Model:</span>
-            <code>gemini-3.8-flash</code>
+            <span>Text Chat Model:</span>
+            <code>gemini-4-hydrogen</code>
           </div>
           <div class="info-item">
-            <span>Audio Sampling:</span>
+            <span>Audio Engine:</span>
             <span>16kHz In / 24kHz Out PCM</span>
           </div>
           <div class="info-item">
-            <span>Environment:</span>
-            <span>Mobile Web / Termux</span>
+            <span>Runtime Mode:</span>
+            <code id="diagRuntimeMode">Detecting...</code>
           </div>
           <div class="info-item">
             <span>YouTube Hub:</span>
             <span style="color: #34d399;">Active (Embedded Autoplay)</span>
           </div>
         </div>
+
+        <button id="btnInstallPwa" class="action-btn secondary hidden" type="button" style="margin-top: 14px;">
+          📲 Install MYRAA 2.0 as App
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Memory Dashboard Modal (Desktop Parity) -->
-  <div id="memoryModal" class="modal-overlay hidden">
+  <!-- Memory Core Modal -->
+  <div id="memoryModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="memoryModalTitle">
     <div class="modal-card">
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <h3>🧠 Memory Core</h3>
+          <h3 id="memoryModalTitle">🧠 Memory Core</h3>
           <span id="memCountModal" class="badge-count">0</span>
         </div>
-        <button id="btnCloseMemories" class="close-btn">&times;</button>
+        <button id="btnCloseMemories" class="close-btn" aria-label="Close Memories">&times;</button>
       </div>
 
-      <!-- Category Filter Pills -->
       <div class="memory-filter-row">
         <button class="filter-pill active" data-category="all">All</button>
         <button class="filter-pill" data-category="identity">Identity</button>
@@ -257,29 +375,27 @@
         <button class="filter-pill" data-category="project">Project</button>
       </div>
 
-      <!-- Memory Items List Container -->
       <div id="memoryListContainer" class="memory-list-container">
         <div class="empty-memory-state">Loading memories from brain...</div>
       </div>
 
-      <!-- Add New Memory Form -->
       <div class="add-memory-box">
         <h4>➕ Add New Memory</h4>
         <div style="display: flex; gap: 8px; margin-top: 8px;">
-          <select id="newMemCategory" class="mem-select">
+          <select id="newMemCategory" class="mem-select" aria-label="Memory Category">
             <option value="preference">Preference</option>
             <option value="identity">Identity</option>
             <option value="goal">Goal</option>
             <option value="project">Project</option>
             <option value="general">General</option>
           </select>
-          <input type="text" id="newMemText" placeholder="e.g. TECH loves coding in Python..." class="mem-input" />
+          <input type="text" id="newMemText" placeholder="e.g. TECH loves Hinglish..." class="mem-input" aria-label="Memory Text" />
         </div>
-        <button id="btnAddMemory" class="action-btn primary" style="margin-top: 10px;">Remember This</button>
+        <button id="btnAddMemory" class="action-btn primary" type="button" style="margin-top: 10px;">Remember This</button>
       </div>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

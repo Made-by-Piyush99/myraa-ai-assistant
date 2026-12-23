@@ -1,13 +1,7 @@
 /**
- * MYRAA Mobile Voice Edition — Core Server (V2)
- * Full-duplex real-time voice companion for Android (Termux) & Mobile Web.
- * 
- * Includes:
- * - Real Google GenAI Live WebSocket connection with bidirectional PCM streaming
- * - Live API Key Testing & Validation endpoint (/api/config/test)
- * - Persistent Memory Dashboard sync (/api/memories)
- * - YouTube TV/Mobile Music resolution (/api/youtube/search)
- * - Configurable voices (Aoede, Puck, Kore, Fenrir, Charon)
+ * MYRAA Mobile Voice & AI Companion — Core Server (v2.0.0)
+ * Full-duplex real-time voice + text companion for Android (Termux), Render, Railway & Local Web.
+ * (Vercel HTTPS deployments automatically route through mobile/api/*.js + direct browser Live).
  */
 
 import express from "express";
@@ -16,14 +10,26 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import { WebSocketServer } from "ws";
-import { GoogleGenAI, Modality, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
-import { MYRAA_BASE_PROMPT, formatSystemInstructionsWithMemories } from "../shared/persona.js";
+import {
+  APP_VERSION,
+  LIVE_PRIMARY_MODEL,
+  LIVE_EXTENDED_MODEL,
+  DEFAULT_SEED_MEMORIES,
+  cleanApiKey,
+  parseCleanGeminiError,
+  testGeminiConnection,
+  createEphemeralLiveToken,
+  searchYouTubeVideo,
+  chatWithMyraa,
+  buildLiveConnectConfig
+} from "./lib/gemini.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load env
+// Load env (.env in mobile/ or repo root)
 const localEnv = path.join(__dirname, ".env");
 const rootEnv = path.join(__dirname, "..", ".env");
 if (fs.existsSync(localEnv)) {
@@ -34,12 +40,12 @@ if (fs.existsSync(localEnv)) {
   dotenv.config();
 }
 
-// Memory file resolution
+// Memory file resolution (monorepo shared/ -> standalone mobile/)
 const sharedMemoriesFile = path.join(__dirname, "..", "shared", "memories.json");
 const localMemoriesFile = path.join(__dirname, "memories.json");
 const MEMORIES_PATH = fs.existsSync(sharedMemoriesFile) ? sharedMemoriesFile : localMemoriesFile;
 
-// Config / Secrets file
+// Local config / secrets file
 const SECRETS_FILE = path.join(__dirname, "secrets.json");
 
 function loadSecrets() {
@@ -62,24 +68,28 @@ function saveSecrets(data) {
 
 function getApiKey() {
   const secrets = loadSecrets();
-  if (secrets?.geminiApiKey?.trim()) return secrets.geminiApiKey.trim();
-  return process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY || "";
+  if (secrets?.geminiApiKey?.trim()) return cleanApiKey(secrets.geminiApiKey);
+  return cleanApiKey(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY || "");
 }
 
 function getSelectedVoice() {
-  const secrets = loadSecrets();
-  return secrets?.voice || "Aoede";
+  return loadSecrets()?.voice || "Aoede";
+}
+
+function getLanguageMode() {
+  return loadSecrets()?.languageMode || "hinglish";
 }
 
 function loadMemories() {
   try {
     if (fs.existsSync(MEMORIES_PATH)) {
-      return JSON.parse(fs.readFileSync(MEMORIES_PATH, "utf-8")) || [];
+      const parsed = JSON.parse(fs.readFileSync(MEMORIES_PATH, "utf-8"));
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch (err) {
     console.error("[Memory] Error loading memories:", err.message);
   }
-  return [];
+  return [...DEFAULT_SEED_MEMORIES];
 }
 
 function saveMemories(memories) {
@@ -95,158 +105,133 @@ function saveMemories(memories) {
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/assets", express.static(path.join(__dirname, "public", "assets")));
 app.use("/assets", express.static(path.join(__dirname, "..", "assets")));
 
 // ─── REST APIs ──────────────────────────────────────────────────────────────
 
-// 1. Get Config & Status
+app.get("/api/health", (_req, res) => {
+  res.json({
+    status: "online",
+    version: APP_VERSION,
+    mode: "mobile-voice-v2",
+    capabilities: {
+      serverWs: true,
+      directLive: true,
+      textChat: true,
+      ephemeralToken: true
+    },
+    timestamp: new Date().toISOString()
+  });
+});
+
 app.get("/api/config", (_req, res) => {
   const key = getApiKey();
   const masked = key ? `${key.substring(0, 6)}...${key.substring(key.length - 4)}` : "";
   res.json({
+    version: APP_VERSION,
     hasApiKey: Boolean(key),
     apiKeyMasked: masked,
     voice: getSelectedVoice(),
+    languageMode: getLanguageMode(),
     platform: "Mobile Web & Termux",
+    serverless: false,
     memoryCount: loadMemories().length
   });
 });
 
-// 2. Save API Key & Voice
+app.post("/api/config", (req, res) => {
+  saveConfigUpdate(req, res);
+});
+
 app.post("/api/config/apikey", (req, res) => {
-  const key = (req.body?.apiKey || "").trim();
+  saveConfigUpdate(req, res);
+});
+
+function saveConfigUpdate(req, res) {
+  const key = cleanApiKey(req.body?.apiKey);
   const voice = (req.body?.voice || "").trim();
+  const languageMode = (req.body?.languageMode || "").trim().toLowerCase();
   const update = {};
   if (key) update.geminiApiKey = key;
   if (voice) update.voice = voice;
+  if (["hinglish", "hindi", "english"].includes(languageMode)) {
+    update.languageMode = languageMode;
+  }
 
   saveSecrets(update);
-  res.json({ ok: true, hasApiKey: Boolean(getApiKey()), voice: getSelectedVoice() });
-});
+  res.json({
+    ok: true,
+    hasApiKey: Boolean(getApiKey()),
+    voice: getSelectedVoice(),
+    languageMode: getLanguageMode()
+  });
+}
 
-// 3. Live API Key Test Endpoint (Multi-model & High Demand resilient)
 app.post("/api/config/test", async (req, res) => {
-  let keyToTest = (req.body?.apiKey || "").trim() || getApiKey();
-  keyToTest = keyToTest.replace(/^["']|["']$/g, "").trim();
-
-  if (!keyToTest) {
-    return res.status(400).json({ ok: false, error: "No API key provided to test. Please enter a key." });
+  const keyToTest = cleanApiKey(req.body?.apiKey) || getApiKey();
+  const result = await testGeminiConnection(keyToTest);
+  if (result.ok) {
+    console.log(`[API Test] Success with ${result.model} in ${result.latencyMs}ms`);
+  } else {
+    console.error(`[API Test] Failed in ${result.latencyMs || 0}ms:`, result.error);
   }
-
-  const startTime = Date.now();
-  // Test across widely-available stable models first, with fallbacks
-  const testModels = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-3.8-flash", "gemini-flash-latest"];
-  let testResp = null;
-  let successfulModel = "";
-  let lastErr = null;
-  let isKeyVerifiedDueToCapacity = false;
-
-  try {
-    const ai = new GoogleGenAI({ apiKey: keyToTest });
-
-    for (const mod of testModels) {
-      try {
-        testResp = await ai.models.generateContent({
-          model: mod,
-          contents: "Respond with the single word 'OK'."
-        });
-        successfulModel = mod;
-        break;
-      } catch (e) {
-        lastErr = e;
-        const errMsg = (e.message || String(e)).toLowerCase();
-
-        // If the error is high demand / capacity spikes / 503 / 429
-        if (
-          errMsg.includes("high demand") ||
-          errMsg.includes("spikes in demand") ||
-          errMsg.includes("unavailable") ||
-          errMsg.includes("503") ||
-          errMsg.includes("resource_exhausted") ||
-          errMsg.includes("overloaded")
-        ) {
-          console.warn(`[API Test] Model '${mod}' is experiencing high traffic, trying next model...`);
-          // Note: If Google returns high demand, the API key is 100% authenticated and valid!
-          isKeyVerifiedDueToCapacity = true;
-          continue;
-        }
-
-        // If model not found or deprecated for this tier, try next model
-        if (errMsg.includes("404") || errMsg.includes("not_found") || errMsg.includes("not available")) {
-          console.warn(`[API Test] Model '${mod}' unavailable, trying next candidate...`);
-          continue;
-        }
-
-        // If it's a genuine invalid key error (401/403/API_KEY_INVALID), stop immediately
-        if (errMsg.includes("api_key_invalid") || errMsg.includes("api key not valid") || errMsg.includes("unauthenticated")) {
-          break;
-        }
-
-        // Otherwise try next model before giving up
-        continue;
-      }
-    }
-
-    const latencyMs = Date.now() - startTime;
-
-    if (testResp) {
-      const replyText = testResp.text ? testResp.text.trim() : "OK";
-      console.log(`[API Test] Success with ${successfulModel} in ${latencyMs}ms:`, replyText);
-      return res.json({
-        ok: true,
-        message: "API Key is valid and active!",
-        latencyMs,
-        model: successfulModel
-      });
-    }
-
-    // If all models responded with high demand/overload, the API key is authentic!
-    if (isKeyVerifiedDueToCapacity) {
-      console.log(`[API Test] API Key validated (Google models are experiencing temporary high demand).`);
-      return res.json({
-        ok: true,
-        message: "API Key is valid and active! (Google servers are currently handling high traffic).",
-        latencyMs,
-        model: "Gemini (Active)"
-      });
-    }
-
-    throw lastErr || new Error("Failed to connect to Google Gemini API.");
-  } catch (err) {
-    const latencyMs = Date.now() - startTime;
-    let cleanError = err.message || "Failed to authenticate with Google Gemini API.";
-    try {
-      const parsed = JSON.parse(cleanError);
-      if (parsed?.error?.message) {
-        cleanError = parsed.error.message;
-      }
-    } catch {
-      /* not json */
-    }
-
-    if (
-      cleanError.includes("API_KEY_INVALID") ||
-      cleanError.includes("API key not valid") ||
-      cleanError.includes("UNAUTHENTICATED")
-    ) {
-      cleanError = "Invalid API Key: Please verify your Gemini API key from Google AI Studio (https://aistudio.google.com/app/apikey).";
-    }
-
-    console.error(`[API Test] Failed in ${latencyMs}ms:`, cleanError);
-    res.json({
-      ok: false,
-      error: cleanError,
-      latencyMs
-    });
-  }
+  res.status(result.status || 200).json(result);
 });
 
-// 4. Memory APIs (List, Add, Delete)
+app.post("/api/live-token", async (req, res) => {
+  const clientKey = cleanApiKey(req.body?.apiKey);
+  const key = clientKey || getApiKey();
+  if (!key) {
+    return res.status(400).json({ ok: false, error: "No API key configured." });
+  }
+  const tokenRes = await createEphemeralLiveToken(key);
+  if (tokenRes.ok) {
+    return res.json(tokenRes);
+  }
+  res.json({
+    ok: true,
+    directKeyFallback: Boolean(clientKey),
+    model: LIVE_PRIMARY_MODEL,
+    apiVersion: "v1beta",
+    note: tokenRes.error
+  });
+});
+
+app.post("/api/chat", async (req, res) => {
+  const { apiKey: clientKey, message, history, memories: clientMemories, languageMode } = req.body || {};
+  const apiKey = cleanApiKey(clientKey) || getApiKey();
+  const storedMemories = loadMemories();
+  const mergedMemories = Array.isArray(clientMemories) && clientMemories.length > 0 ? clientMemories : storedMemories;
+
+  const result = await chatWithMyraa({
+    apiKey,
+    message,
+    history,
+    memories: mergedMemories,
+    languageMode: languageMode || getLanguageMode()
+  });
+
+  if (result.ok && Array.isArray(result.actions)) {
+    const mList = loadMemories();
+    let changed = false;
+    for (const act of result.actions) {
+      if (act.type === "memory_add" && act.memory) {
+        mList.push(act.memory);
+        changed = true;
+      }
+    }
+    if (changed) saveMemories(mList);
+  }
+
+  res.status(result.status || 200).json(result);
+});
+
+// Memory APIs (List, Add, Delete)
 app.get("/api/memories", (_req, res) => {
-  res.json({ memories: loadMemories() });
+  res.json({ memories: loadMemories(), storage: "server-file" });
 });
 
 app.post("/api/memories", (req, res) => {
@@ -266,7 +251,7 @@ app.post("/api/memories", (req, res) => {
 
   list.push(newMemory);
   saveMemories(list);
-  console.log(`[Memory] Added new memory: [${newMemory.category}] ${newMemory.text}`);
+  console.log(`[Memory] Added: [${newMemory.category}] ${newMemory.text}`);
   res.json({ ok: true, memory: newMemory, total: list.length });
 });
 
@@ -283,34 +268,12 @@ app.delete("/api/memories/:id", (req, res) => {
   res.json({ ok: true, remaining: filtered.length });
 });
 
-// 5. YouTube Search & Autoplay
+// YouTube Search & Autoplay
 app.get("/api/youtube/search", async (req, res) => {
   const query = (req.query.q || "").trim();
-  if (!query) return res.status(400).json({ error: "Query is required" });
-
-  try {
-    const fetchRes = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
-    });
-    const html = await fetchRes.text();
-    const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-    if (match && match[1]) {
-      const videoId = match[1];
-      return res.json({
-        ok: true,
-        videoId,
-        url: `https://www.youtube.com/watch?v=${videoId}`,
-        embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&enablejsapi=1`
-      });
-    }
-    res.json({ ok: false, error: "No video found for query." });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "online", mode: "mobile-voice-v2", timestamp: new Date().toISOString() });
+  const result = await searchYouTubeVideo(query);
+  if (!query) return res.status(400).json(result);
+  res.json(result);
 });
 
 // ─── WEBSOCKET GEMINI LIVE STREAMING ────────────────────────────────────────
@@ -318,10 +281,12 @@ app.get("/api/health", (_req, res) => {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/live" });
 
-wss.on("connection", async (clientWs) => {
+wss.on("connection", async (clientWs, req) => {
   console.log("[Mobile Live] Client connected from mobile web");
+  const reqUrl = new URL(req.url || "/live", `http://${req.headers.host || "localhost"}`);
   const apiKey = getApiKey();
-  const voiceName = getSelectedVoice();
+  const voiceName = reqUrl.searchParams.get("voice") || getSelectedVoice();
+  const languageMode = reqUrl.searchParams.get("lang") || getLanguageMode();
 
   if (!apiKey) {
     clientWs.send(
@@ -338,63 +303,21 @@ wss.on("connection", async (clientWs) => {
   try {
     const ai = new GoogleGenAI({ apiKey });
     const memories = loadMemories();
-    const systemInstruction = formatSystemInstructionsWithMemories(MYRAA_BASE_PROMPT, memories);
-
-    // Official @google/genai Live Session with multi-model fallback (Gemini 3.8 Live -> 3.1 Flash Live Preview)
-    const liveConfig = {
-      responseModalities: [Modality.AUDIO],
-      speechConfig: {
-        voiceConfig: {
-          prebuiltVoiceConfig: {
-            voiceName: voiceName || "Aoede"
-          }
-        }
-      },
-      systemInstruction,
-      tools: [
-        {
-          functionDeclarations: [
-            {
-              name: "playYouTubeMusic",
-              description: "Plays any song, track, music, or video on YouTube. Call this when the user asks to play music, play a song, or watch a video clip.",
-              parameters: {
-                type: Type.OBJECT,
-                properties: {
-                  query: { type: Type.STRING, description: "The song title or artist to play." }
-                },
-                required: ["query"]
-              }
-            },
-            {
-              name: "saveCustomMemory",
-              description: "Saves a new fact, preference, user detail, or personal goal into Myraa's persistent memory.",
-              parameters: {
-                type: Type.OBJECT,
-                properties: {
-                  category: { type: Type.STRING, description: "Category: 'identity', 'preference', 'goal', 'project', or 'general'." },
-                  text: { type: Type.STRING, description: "The memory fact to remember." }
-                },
-                required: ["category", "text"]
-              }
-            }
-          ]
-        }
-      ]
-    };
 
     let session = null;
     let connectedLiveModel = "";
-    const candidateLiveModels = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.0-flash-live", "gemini-2.0-flash-exp"];
+    const candidateLiveModels = [LIVE_PRIMARY_MODEL, LIVE_EXTENDED_MODEL];
 
-    // Direct callback handlers for the official @google/genai JS Live session
     const liveCallbacks = {
       onopen: () => {
-        console.log(`[Mobile Live] Gemini Live connection open via ${connectedLiveModel}!`);
+        console.log(`[Mobile Live] Gemini Live connection open via ${connectedLiveModel || LIVE_PRIMARY_MODEL}!`);
       },
       onmessage: async (message) => {
         try {
+          const content = message.serverContent;
+
           // 1. Audio and text parts from Myraa
-          const parts = message.serverContent?.modelTurn?.parts || [];
+          const parts = content?.modelTurn?.parts || [];
           for (const part of parts) {
             if (part.inlineData && part.inlineData.mimeType?.startsWith("audio/")) {
               clientWs.send(
@@ -415,25 +338,36 @@ wss.on("connection", async (clientWs) => {
             }
           }
 
-          // 2. User speech transcription (if available)
-          const userText = message.serverContent?.userTurn?.parts?.[0]?.text;
-          if (userText) {
+          // 2. Output & Input Audio Transcriptions (Gemini 3.8 Live)
+          const outputTrans = content?.outputTranscription?.text;
+          if (outputTrans) {
+            clientWs.send(
+              JSON.stringify({
+                type: "transcript",
+                role: "myraa",
+                text: outputTrans
+              })
+            );
+          }
+
+          const inputTrans = content?.inputTranscription?.text || content?.userTurn?.parts?.[0]?.text;
+          if (inputTrans) {
             clientWs.send(
               JSON.stringify({
                 type: "user_transcript",
-                text: userText
+                text: inputTrans
               })
             );
           }
 
           // 3. User interruption
-          if (message.serverContent?.interrupted) {
+          if (content?.interrupted) {
             console.log("[Mobile Live] User interrupted Myraa.");
             clientWs.send(JSON.stringify({ type: "interrupted" }));
           }
 
           // 4. Turn complete
-          if (message.serverContent?.turnComplete) {
+          if (content?.turnComplete) {
             clientWs.send(JSON.stringify({ type: "turnComplete" }));
           }
 
@@ -444,27 +378,14 @@ wss.on("connection", async (clientWs) => {
 
               if (fc.name === "playYouTubeMusic") {
                 const query = fc.args?.query || "";
-                let videoId = "";
-                try {
-                  const fetchRes = await fetch(
-                    `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
-                    {
-                      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
-                    }
-                  );
-                  const html = await fetchRes.text();
-                  const match = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-                  if (match) videoId = match[1];
-                } catch (e) {
-                  console.error("YouTube query failure:", e.message);
-                }
+                const yt = await searchYouTubeVideo(query);
 
                 clientWs.send(
                   JSON.stringify({
                     type: "youtube_play",
                     query,
-                    videoId,
-                    embedUrl: videoId ? `https://www.youtube.com/embed/${videoId}?autoplay=1&enablejsapi=1` : ""
+                    videoId: yt.videoId || "",
+                    embedUrl: yt.embedUrl || ""
                   })
                 );
 
@@ -475,8 +396,8 @@ wss.on("connection", async (clientWs) => {
                       id: fc.id,
                       response: {
                         output: {
-                          result: videoId
-                            ? `Playing '${query}' on YouTube player (Video ID: ${videoId})`
+                          result: yt.ok
+                            ? `Playing '${query}' on YouTube player (Video ID: ${yt.videoId})`
                             : `Searched YouTube for '${query}'`
                         }
                       }
@@ -484,8 +405,8 @@ wss.on("connection", async (clientWs) => {
                   ]
                 });
               } else if (fc.name === "saveCustomMemory") {
-                const category = fc.args?.category || "general";
-                const text = fc.args?.text || "";
+                const category = (fc.args?.category || "general").toLowerCase();
+                const text = (fc.args?.text || "").trim();
                 if (text) {
                   const mList = loadMemories();
                   const newM = {
@@ -497,13 +418,13 @@ wss.on("connection", async (clientWs) => {
                   };
                   mList.push(newM);
                   saveMemories(mList);
-                  clientWs.send(JSON.stringify({ type: "memory_sync", memories: mList }));
+                  clientWs.send(JSON.stringify({ type: "memory_sync", memory: newM, memories: mList }));
                   session.sendToolResponse({
                     functionResponses: [
                       {
                         name: fc.name,
                         id: fc.id,
-                        response: { output: { result: `Memory captured and stored in brain: ${text}` } }
+                        response: { output: { result: `Memory captured and stored: ${text}` } }
                       }
                     ]
                   });
@@ -517,7 +438,7 @@ wss.on("connection", async (clientWs) => {
       },
       onerror: (liveErr) => {
         console.error("[Mobile Live Session Error]:", liveErr?.message || liveErr);
-        clientWs.send(JSON.stringify({ type: "error", error: liveErr?.message || String(liveErr) }));
+        clientWs.send(JSON.stringify({ type: "error", error: parseCleanGeminiError(liveErr) }));
       },
       onclose: () => {
         console.log("[Mobile Live] Gemini connection closed.");
@@ -527,31 +448,45 @@ wss.on("connection", async (clientWs) => {
 
     for (const lm of candidateLiveModels) {
       try {
+        const isExtended = lm === LIVE_EXTENDED_MODEL;
+        const liveConfig = buildLiveConnectConfig({
+          memories,
+          voiceName,
+          languageMode,
+          extendedThinking: isExtended
+        });
+        connectedLiveModel = lm;
         session = await ai.live.connect({
           model: lm,
           config: liveConfig,
           callbacks: liveCallbacks
         });
-        connectedLiveModel = lm;
         break;
       } catch (liveErr) {
         console.warn(`[Mobile Live] Connecting with ${lm} failed: ${liveErr.message || liveErr}. Trying next...`);
+        session = null;
       }
     }
 
     if (!session) {
-      throw new Error("Could not connect to Gemini Live models. Please check your API key and connection.");
+      throw new Error("Could not connect to Gemini 3.8 Live models. Please verify your API key and connection.");
     }
 
     console.log(`[Mobile Live] Gemini Live session connected successfully via ${connectedLiveModel}!`);
-    clientWs.send(JSON.stringify({ type: "status", status: "ready", voice: voiceName, model: connectedLiveModel }));
+    clientWs.send(
+      JSON.stringify({
+        type: "status",
+        status: "ready",
+        voice: voiceName,
+        languageMode,
+        model: connectedLiveModel
+      })
+    );
 
-    // Handle incoming messages from Mobile Client
     clientWs.on("message", (raw) => {
       try {
         const msg = JSON.parse(raw.toString());
 
-        // Audio chunk from phone microphone (PCM 16kHz)
         if ((msg.type === "audio_chunk" || msg.type === "audio") && msg.data) {
           session.sendRealtimeInput({
             audio: {
@@ -559,6 +494,8 @@ wss.on("connection", async (clientWs) => {
               mimeType: "audio/pcm;rate=16000"
             }
           });
+        } else if (msg.type === "audio_stream_end") {
+          session.sendRealtimeInput({ audioStreamEnd: true });
         } else if (msg.type === "text" && msg.text) {
           session.sendRealtimeInput({
             text: msg.text
@@ -582,15 +519,26 @@ wss.on("connection", async (clientWs) => {
     clientWs.send(
       JSON.stringify({
         type: "error",
-        error: `Gemini Connection Failed: ${err.message || err}`
+        error: `Gemini Connection Failed: ${parseCleanGeminiError(err)}`
       })
     );
   }
 });
 
+server.on("error", (err) => {
+  if (err?.code === "EADDRINUSE") {
+    console.error(`\n[!] Port ${PORT} already in use!`);
+    console.error("    Purana server band karne ke liye Termux me run karein: killall node");
+    console.error(`    Ya dusre port par chalayein: PORT=${Number(PORT) + 1} node server.js\n`);
+    process.exit(1);
+  }
+  console.error("[Mobile Server Error]:", err?.message || err);
+  process.exit(1);
+});
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log("\n==================================================");
-  console.log("   🌸 MYRAA Mobile Voice Edition v2.0 Ready! 🌸");
+  console.log(`   🌸 MYRAA Mobile Companion v${APP_VERSION} Ready! 🌸`);
   console.log(`   Local URL   : http://localhost:${PORT}`);
   console.log(`   Network URL : http://0.0.0.0:${PORT}`);
   console.log("==================================================\n");

@@ -1,0 +1,8 @@
+node_modules/
+secrets.json
+.env
+.env.*
+!.env.example
+.pkg_version_stamp
+.memories.backup.json
+*.log

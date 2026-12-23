@@ -1,86 +1,60 @@
-# 🌸 MYRAA Mobile Voice Edition — Termux Step-by-Step Guide
+# 🌸 MYRAA Mobile Companion v2.0.0
 
-Lightweight, high-performance real-time voice companion designed to run directly on **Android smartphones via Termux** without needing any PC!
+Holographic Obsidian 2.0 Mobile AI Companion with **Gemini 3.8 Live Voice**, **Gemini 4 Text Chat**, **Interactive 3D VRM + Video Avatars**, **Speaker/Earpiece Call DSP**, and **PWA Installability**.
 
----
-
-## 📥 Step 1: Download & Install Termux
-
-> ⚠️ **DO NOT install from Google Play Store** (Play Store version is outdated and broken).
-
-Download the updated Termux APK:
-- **Direct APK (F-Droid):** [https://f-droid.org/repo/com.termux_1020.apk](https://f-droid.org/repo/com.termux_1020.apk)
-- **F-Droid Store Page:** [https://f-droid.org/en/packages/com.termux/](https://f-droid.org/en/packages/com.termux/)
-
-Tap the downloaded APK and install it (allow "Install from Unknown Sources" if prompted).
+Supports **3 deployment modes** cleanly from the `mobile/` directory:
+1. **Vercel Cloud HTTPS** (Zero-Termux cloud web app + PWA + Ephemeral-Token Direct Live)
+2. **Render / Railway Cloud HTTPS** (`node server.js` with persistent WebSocket `/live`)
+3. **Android Termux** (Local `http://localhost:3000` on your phone)
 
 ---
 
-## ⚡ Step 2: First-Time Setup in Termux
+## ✨ What's New in Version 2.0.0
 
-Open the Termux app and run:
+- **Holographic Obsidian HUD v2.0**: OKLCH theme engine with 5 aura palettes (`Cyan`, `Violet`, `Emerald`, `Rose`, `Gold`), 24-bar 60fps AudioWaveform, green speaking indicator dot, and polished preloader.
+- **Dual Avatar Stage**: Instant-boot Video Avatar (`idle.mp4` / `thinking.mp4` / `talking.mp4`) + lazy-loaded Interactive **3D VRM Avatar** (`MYRAA.vrm`) with real-time audio lip-sync, eye blinking, touch rotation, and gestures.
+- **Voice Call + Text Chat Unified**: Talk live via **Gemini 3.8 Live** OR type messages anytime via **Gemini 4 Hydrogen** (`POST /api/chat`) with collapsible Chat History drawer.
+- **Vercel Cloud HTTPS Support**: Serverless API endpoints in `mobile/api/*` + browser-direct Gemini Live (`direct-live.js`) + `localStorage` fallback.
+- **Hinglish & Dynamic Language Switcher**: Defaults to friendly Hinglish and switches smoothly between Hinglish / Hindi / English.
+- **Installable PWA**: Full `manifest.json`, Service Worker offline shell, and Android Chrome Home Screen installation.
+
+---
+
+## ☁️ Option 1: Deploy on Vercel (Free HTTPS)
+
+1. Push your repo to GitHub.
+2. Open [Vercel](https://vercel.com/) → **Add New Project** → Import your repository.
+3. Set **Root Directory** to `mobile`.
+4. (Optional) Add Environment Variable `GEMINI_API_KEY` in Vercel Project Settings, or enter your key directly inside the mobile web app Settings (`localStorage`).
+5. Click **Deploy**! You get an instant `https://your-app.vercel.app` link ready for Mobile Chrome & PWA install.
+
+---
+
+## 🌐 Option 2: Deploy on Render.com (Free HTTPS + Server WebSockets)
+
+1. Open [Render.com](https://render.com/) → **New Web Service** → Connect your GitHub repo.
+2. Configure:
+   - **Root Directory**: `mobile`
+   - **Build Command**: `npm install`
+   - **Start Command**: `node server.js`
+3. Deploy and open your `https://your-app.onrender.com` URL!
+
+---
+
+## 📱 Option 3: Run Locally on Android Termux
 
 ```bash
-termux-setup-storage
-# Tap "Allow" on the permission prompt
-
 pkg update -y && pkg upgrade -y
-# If prompted with [Y/n], type 'y' and press Enter
-
 pkg install git nodejs -y
-```
-
----
-
-## 🚀 Step 3: Clone & Install MYRAA
-
-Run these commands in Termux:
-
-```bash
 git clone https://github.com/Made-by-Piyush99/myraa-ai-assistant.git
 cd myraa-ai-assistant/mobile
 npm install
-```
-
----
-
-## 🟢 Step 4: Start the Server
-
-```bash
 bash start-termux.sh
-# Or run: node server.js
 ```
 
-You will see:
-```
-======================================================
-  🌸 MYRAA Mobile Voice Edition
-  Local URL (On this Phone):  http://localhost:3000
-======================================================
-```
+Open `http://localhost:3000` in Mobile Chrome and grant Microphone permission.
 
----
-
-## 🌐 Step 5: Open in Mobile Chrome
-
-1. Keep Termux running in the background.
-2. Open **Google Chrome** on your phone.
-3. Go to:
-   👉 **`http://localhost:3000`**
-4. Paste your free Google Gemini API key ([Google AI Studio](https://aistudio.google.com/)).
-5. Tap **🎙️ Tap to Speak** and tap **Allow** for microphone access.
-6. Talk naturally to Myraa in Hindi or English!
-
----
-
-## 📱 Pro-Tip: Add to Phone Home Screen
-In Chrome, tap the **3 Dots (⋮)** > tap **"Add to Home screen"** or **"Install App"**. An app icon will appear on your phone home screen!
-
----
-
-## ☀️ Daily Use (Start in 2 Seconds)
-When you want to use Myraa again:
+To update an existing Termux install to v2.0.0:
 ```bash
-cd myraa-ai-assistant/mobile && node server.js
+cd ~/myraa-ai-assistant && git pull && cd mobile && npm install && node server.js
 ```
-Open `http://localhost:3000` on your phone!
