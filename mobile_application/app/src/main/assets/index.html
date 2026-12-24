@@ -3,48 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>MYRAA AI — Cyber Companion</title>
+  <title>MYRAA AI</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 </head>
 <body>
   <div class="mobile-container">
-    <!-- Top Header (Always-Fit Responsive) -->
+    <!-- Clean 3-Item Top Header -->
     <header class="top-bar">
-      <div class="brand-group">
-        <span class="brand-title">MYRAA</span>
-        <span class="brand-ver">V2</span>
+      <div class="brand-left">
+        <span class="brand-title">MYRAA AI</span>
+        <button id="btnAccessPill" class="mini-status-pill" title="Permissions & Cloud Status">
+          <span id="cloudDot" class="dot-indicator"></span>
+          <span id="accessLabel">Setup</span>
+        </button>
       </div>
 
-      <div class="header-scroll-tray">
-        <button id="btnCloudStatus" class="header-pill-btn pill-cloud" title="Render 24/7 Cloud Backend">
-          <span id="cloudIcon">☁️</span>
-          <span id="cloudLabel">Cloud</span>
-        </button>
-
-        <button id="btnAccessibility" class="header-pill-btn pill-warning" title="Android Accessibility Touch Control">
-          <span id="accessIcon">⚡</span>
-          <span id="accessLabel">Access</span>
-        </button>
-
-        <button id="btnOverlayToggle" class="header-pill-btn pill-skydive" title="Toggle Floating Skydive HUD">
+      <div class="header-actions">
+        <button id="btnOverlayToggle" class="header-btn-pill" title="Floating Skydive Bubble">
           <span>🪂 Skydive</span>
         </button>
-
-        <button id="btnServerStatus" class="header-pill-btn pill-success" title="Local Jarvis Server :3002">
-          <span>🌐 :3002</span>
-        </button>
-
-        <button id="btnOpenMemories" class="header-pill-btn" title="Memories">
-          <span>🧠</span>
-        </button>
-      </div>
-
-      <div class="header-fixed-right">
-        <button id="btnSettings" class="icon-btn pinned-settings" title="Settings & Voice Studio">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button id="btnSettings" class="icon-btn" title="Settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
@@ -52,10 +34,9 @@
       </div>
     </header>
 
-    <!-- Main Center Stage -->
+    <!-- Spacious Avatar Stage -->
     <main class="avatar-stage">
       <div class="avatar-aura"></div>
-      <div class="avatar-halo"></div>
       <canvas id="visualizerCanvas"></canvas>
 
       <div class="avatar-circle" id="avatarContainer">
@@ -68,120 +49,121 @@
         <span class="status-dot" id="statusDot"></span>
         <span id="statusText">Tap Mic to Talk</span>
       </div>
-      <div id="speakingBadge" class="speaking-badge hidden">MYRAA Speaking</div>
+      <div id="speakingBadge" class="speaking-badge hidden">Speaking...</div>
     </main>
 
-    <!-- Live Subtitle Card -->
-    <section class="subtitle-card" id="subtitleCard">
-      <div class="subtitle-header">
-        <div class="subtitle-tag-group">
-          <span class="subtitle-tag">MYRAA</span>
-          <span id="subtitleVoiceTag" class="subtitle-voice-chip">☁️ Swara Cute</span>
-        </div>
-        <div class="subtitle-actions">
-          <span id="liveLatency" class="subtitle-latency">Ready</span>
-          <button id="btnReplayVoice" class="replay-voice-btn" title="Replay Voice">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-          </button>
+    <!-- Simple Conversation Reply Card -->
+    <section class="reply-card" id="subtitleCard">
+      <div class="reply-header">
+        <button id="btnQuickVoiceCycle" class="voice-cycle-chip" title="Tap to switch cute voice">
+          <span id="subtitleVoiceTag">💖 Swara Cute</span>
+        </button>
+        <div class="reply-right">
+          <span id="liveLatency" class="reply-latency">Ready</span>
+          <button id="btnReplayVoice" class="replay-btn" title="Repeat Voice">🔊</button>
         </div>
       </div>
-      <p id="subtitleText" class="subtitle-content">
-        "Namaste Piyu! Main MYRAA V2 hoon — Render Cloud, Cute Voice aur Skydive Touch Control ke sath ready hoon!"
+      <p id="subtitleText" class="reply-text">
+        "Namaste Piyu! Mic dabakar boliye ya neeche type karein — main aapka phone chalane ke liye ready hoon."
       </p>
     </section>
 
-    <!-- 3-Tab Interactive Command Deck -->
-    <section class="command-deck">
-      <div class="deck-tabs">
-        <button class="deck-tab active" data-tab="quick">⚡ Quick</button>
-        <button class="deck-tab" data-tab="skydive">🪂 Skydive</button>
-        <button class="deck-tab" data-tab="voice">🎙️ Voice</button>
+    <!-- Thumb-Friendly Bottom Zone -->
+    <footer class="bottom-zone">
+      <!-- 1 Clean Scrollable Row of Easy Buttons -->
+      <div class="quick-row">
+        <button class="q-btn" data-action="open_youtube">▶️ YouTube</button>
+        <button class="q-btn" data-action="open_whatsapp">💬 WhatsApp</button>
+        <button class="q-btn q-accent" id="btnOpenSkydiveSheet">🪂 Auto-Pilot</button>
+        <button class="q-btn" data-action="mobile_torch">🔦 Torch</button>
+        <button class="q-btn" id="btnOpenToolsSheet">🧰 Tools</button>
       </div>
 
-      <!-- Tab 1: Quick Phone Tools -->
-      <div id="tabQuick" class="deck-panel active">
-        <div class="quick-pills-bar">
-          <button class="pill-action" data-tool="open_youtube">▶️ YouTube</button>
-          <button class="pill-action" data-tool="open_whatsapp">💬 WhatsApp</button>
-          <button class="pill-action" data-tool="mobile_torch">🔦 Torch</button>
-          <button class="pill-action" data-tool="mobile_read">👁️ Scan Screen</button>
-          <button class="pill-action" data-tool="mobile_screenshot">📸 Screenshot</button>
-          <button class="pill-action" data-tool="mobile_battery">🔋 Battery</button>
-          <button class="pill-action" data-tool="mobile_location">📍 GPS</button>
-          <button class="pill-action" data-tool="mobile_home">🏠 Home</button>
-          <button class="pill-action" data-tool="mobile_back">◀️ Back</button>
-          <button class="pill-action" data-tool="mobile_lock">🔒 Lock</button>
+      <!-- Input + Big Mic Button -->
+      <div class="input-mic-row">
+        <div class="chat-input-box">
+          <input type="text" id="inputUserCommand" class="chat-input" placeholder="Boliye ya likhein..." />
+          <button id="btnSendCommand" class="send-btn" title="Send">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+          </button>
         </div>
-      </div>
 
-      <!-- Tab 2: Skydive Autonomous Screen Pilot & Touch Pad -->
-      <div id="tabSkydive" class="deck-panel">
-        <div class="skydive-launch-row">
-          <input type="text" id="inputSkydiveGoal" class="skydive-input" placeholder="e.g. YouTube pe music search karo..." />
-          <button id="btnStartSkydive" class="skydive-go-btn">🪂 Dive</button>
-        </div>
-        <div class="skydive-touch-grid">
-          <button class="touch-chip" data-touch="scroll_up">⬆️ Up</button>
-          <button class="touch-chip" data-touch="scroll_down">⬇️ Down</button>
-          <button class="touch-chip" data-touch="swipe_left">⬅️ Left</button>
-          <button class="touch-chip" data-touch="swipe_right">➡️ Right</button>
-          <button class="touch-chip" data-touch="tap_center">🎯 Tap Mid</button>
-          <button class="touch-chip" data-touch="notifs">🔔 Notifs</button>
-          <button class="touch-chip" data-touch="recents">🗂️ Recents</button>
-          <button class="touch-chip" data-touch="hud">🫧 HUD</button>
-        </div>
-        <div id="skydiveLogLine" class="skydive-log-line">Skydive Pilot idle. Grant Accessibility for live auto-touch!</div>
-      </div>
-
-      <!-- Tab 3: Instant Cute Voice Picker -->
-      <div id="tabVoice" class="deck-panel">
-        <div class="voice-chip-row">
-          <button class="voice-quick-card active" data-engine="render" data-voice="myraa_sweet">☁️ Swara Cute</button>
-          <button class="voice-quick-card" data-engine="render" data-voice="myraa_anime">🌸 Ana Anime</button>
-          <button class="voice-quick-card" data-engine="render" data-voice="myraa_soft">🍃 Neerja Soft</button>
-          <button class="voice-quick-card" data-engine="render" data-voice="myraa_ava">💎 Ava Natural</button>
-          <button class="voice-quick-card" data-engine="aoede" data-voice="aoede">✨ Aoede AI</button>
-          <button class="voice-quick-card" data-engine="colab" data-voice="colab">⚡ Colab GPU</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Text Input & Mic Dock -->
-    <div class="bottom-controls-wrap">
-      <div class="command-input-container">
-        <input type="text" id="inputUserCommand" class="command-text-input" placeholder="Boliye ya type karein (e.g. YouTube kholo)..." />
-        <button id="btnSendCommand" class="btn-send-command" title="Send">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        <button id="btnMicCall" class="mic-fab" aria-label="Voice Mic">
+          <svg id="micIconOff" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          <svg id="micIconOn" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zm6 10a1 1 0 0 1 1 1 7 7 0 0 1-6 6.93V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-1.07A7 7 0 0 1 5 13a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1z"/></svg>
         </button>
       </div>
+    </footer>
 
-      <button id="btnMicCall" class="call-fab-btn" aria-label="Toggle Voice Mic">
-        <div class="fab-pulse-ring"></div>
-        <svg id="micIconOff" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-        <svg id="micIconOn" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zm6 10a1 1 0 0 1 1 1 7 7 0 0 1-6 6.93V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-1.07A7 7 0 0 1 5 13a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1z"/></svg>
-      </button>
+    <!-- Modal 1: Skydive Auto-Pilot & Touch Control -->
+    <div id="modalSkydive" class="modal-overlay hidden">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h3>🪂 Skydive Auto-Pilot & Touch</h3>
+          <button class="close-sheet-btn" data-close="modalSkydive">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">MYRAA ko koi bhi phone task dein — wo screen padh kar khud touch aur type karegi:</p>
+          <div class="skydive-row">
+            <input type="text" id="inputSkydiveGoal" class="text-input" style="margin-top:0; flex:1;" placeholder="e.g. YouTube pe Arijit Singh search karo" />
+            <button id="btnStartSkydive" class="primary-btn">Dive 🚀</button>
+          </div>
+          <div id="skydiveLogLine" class="status-note">Ready. Grant Accessibility for auto-touch.</div>
+
+          <label class="form-label" style="margin-top: 14px; margin-bottom: 8px;">Quick Touch Controls:</label>
+          <div class="tools-grid">
+            <button class="grid-tool-btn" data-touch="scroll_up">⬆️ Scroll Up</button>
+            <button class="grid-tool-btn" data-touch="scroll_down">⬇️ Scroll Down</button>
+            <button class="grid-tool-btn" data-touch="back">◀️ Back</button>
+            <button class="grid-tool-btn" data-touch="home">🏠 Home</button>
+            <button class="grid-tool-btn" data-touch="read">👁️ Scan Screen</button>
+            <button class="grid-tool-btn" data-touch="hud">🫧 Floating Bubble</button>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- Permissions Modal -->
+    <!-- Modal 2: All Phone Tools Grid -->
+    <div id="modalTools" class="modal-overlay hidden">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h3>🧰 Phone Tools & Server</h3>
+          <button class="close-sheet-btn" data-close="modalTools">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="tools-grid">
+            <button class="grid-tool-btn" data-action="mobile_battery">🔋 Battery Check</button>
+            <button class="grid-tool-btn" data-action="mobile_location">📍 GPS Location</button>
+            <button class="grid-tool-btn" data-action="mobile_read">👁️ Read Screen</button>
+            <button class="grid-tool-btn" data-action="mobile_screenshot">📸 Screenshot</button>
+            <button class="grid-tool-btn" data-action="mobile_torch">🔦 Toggle Torch</button>
+            <button class="grid-tool-btn" data-action="mobile_lock">🔒 Lock Screen</button>
+            <button class="grid-tool-btn" id="btnOpenMemories">🧠 Memories</button>
+            <button class="grid-tool-btn" id="btnServerStatus">🌐 Local :3002</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 3: Permissions & Super Access -->
     <div id="modalPermissions" class="modal-overlay hidden">
       <div class="modal-sheet">
         <div class="modal-header">
-          <h3>🛡️ Super Access & Skydive Touch</h3>
-          <button id="btnClosePerms" class="close-sheet-btn">&times;</button>
+          <h3>🛡️ Permissions & Status</h3>
+          <button class="close-sheet-btn" data-close="modalPermissions">&times;</button>
         </div>
         <div class="modal-body">
-          <p class="modal-desc">Full touch screen control, Skydive auto-pilot aur floating HUD ke liye permissions enable karein:</p>
           <div class="perm-card">
             <div class="perm-info">
-              <h4>1. Accessibility Touch Service</h4>
-              <p>Tap, swipe, scroll, auto-type aur screen UI tree scan karne ke liye.</p>
+              <h4>1. Accessibility Touch Control</h4>
+              <p id="permAccessStatusText">Tap, swipe, auto-type aur Skydive ke liye zaroori hai.</p>
             </div>
             <button id="btnGrantAccess" class="primary-btn">Enable</button>
           </div>
           <div class="perm-card">
             <div class="perm-info">
-              <h4>2. Draw Over Apps (Skydive HUD)</h4>
-              <p>WhatsApp, YouTube ya kisi bhi app ke upar floating Skydive orb chalane ke liye.</p>
+              <h4>2. Draw Over Apps (Floating Orb)</h4>
+              <p id="permOverlayStatusText">Kisi bhi app ke upar Skydive HUD chalane ke liye.</p>
             </div>
             <button id="btnGrantOverlay" class="primary-btn">Enable</button>
           </div>
@@ -189,148 +171,105 @@
       </div>
     </div>
 
-    <!-- Local Server 3002 Modal -->
+    <!-- Modal 4: Simple Settings -->
+    <div id="modalSettings" class="modal-overlay hidden">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h3>⚙️ Easy Settings</h3>
+          <button class="close-sheet-btn" data-close="modalSettings">&times;</button>
+        </div>
+        <div class="modal-body">
+          <!-- Cute Voice Selector -->
+          <div class="settings-box">
+            <h4 class="box-title">🌸 MYRAA Cute Voice</h4>
+            <div class="voice-grid">
+              <button class="voice-option active" data-engine="render" data-voice="myraa_sweet">💖 Swara Cute</button>
+              <button class="voice-option" data-engine="render" data-voice="myraa_anime">🌸 Ana Anime</button>
+              <button class="voice-option" data-engine="render" data-voice="myraa_soft">🍃 Neerja Soft</button>
+              <button class="voice-option" data-engine="render" data-voice="myraa_ava">💎 Ava Natural</button>
+            </div>
+            <button id="btnTestVoice" class="primary-btn full-btn" style="margin-top: 10px;">🔊 Awaaz Check Karein</button>
+          </div>
+
+          <!-- Gemini API Key -->
+          <div class="settings-box">
+            <h4 class="box-title">🤖 Google Gemini API Key</h4>
+            <input type="password" id="inputApiKey" class="text-input" placeholder="AIzaSy... (Google AI Studio)" />
+            <div class="btn-pair">
+              <button id="btnTestKey" class="secondary-btn">⚡ Test Key</button>
+              <button id="btnSaveKey" class="primary-btn" style="flex:1;">Save Key</button>
+            </div>
+            <div id="testResultBox" class="result-box hidden"></div>
+          </div>
+
+          <!-- Render Cloud Backend -->
+          <div class="settings-box">
+            <h4 class="box-title">☁️ Render Cloud Backend (24/7)</h4>
+            <input type="text" id="inputRenderUrl" class="text-input" value="https://myraa-ai-assistant-bfc8.onrender.com" placeholder="https://...onrender.com" />
+            <div class="btn-pair">
+              <button id="btnTestRender" class="secondary-btn">⚡ Ping Server</button>
+              <button id="btnSaveRender" class="primary-btn" style="flex:1;">Save URL</button>
+            </div>
+            <div id="renderResultBox" class="result-box hidden"></div>
+          </div>
+
+          <!-- Advanced Voice Options -->
+          <div class="settings-box">
+            <h4 class="box-title">🎛️ Advanced Engine (Optional)</h4>
+            <select id="selectVoiceEngine" class="text-input">
+              <option value="render" selected>☁️ Render Cute Cloud Voice (Best)</option>
+              <option value="aoede">✨ Gemini Aoede Studio</option>
+              <option value="colab">⚡ Google Colab Server</option>
+              <option value="google_neural">🌟 Direct Neural Stream</option>
+              <option value="system_tts">📱 Phone Default TTS</option>
+            </select>
+            <div id="colabConfig" style="display:none; margin-top:8px;">
+              <input type="text" id="inputColabUrl" class="text-input" placeholder="https://...trycloudflare.com/speak" />
+            </div>
+          </div>
+
+          <button id="btnOpenPermsFromSettings" class="secondary-btn full-btn">🛡️ Touch & Overlay Permissions</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 5: Local Server 3002 -->
     <div id="modalServer" class="modal-overlay hidden">
       <div class="modal-sheet">
         <div class="modal-header">
-          <h3>🌐 Local Phone Server (Port 3002)</h3>
-          <button id="btnCloseServer" class="close-sheet-btn">&times;</button>
+          <h3>🌐 Phone Local Server (:3002)</h3>
+          <button class="close-sheet-btn" data-close="modalServer">&times;</button>
         </div>
         <div class="modal-body">
-          <p class="modal-desc">Embedded Jarvis REST Server running directly inside your phone on port 3002.</p>
           <div class="perm-card">
             <div class="perm-info">
-              <h4>Localhost URL</h4>
-              <p id="serverLocalUrl" style="color:#38bdf8; font-family:'JetBrains Mono',monospace;">http://localhost:3002</p>
+              <h4>Localhost</h4>
+              <p id="serverLocalUrl" style="color:#38bdf8;">http://localhost:3002</p>
             </div>
             <button class="primary-btn" id="btnCopyLocalUrl">Copy</button>
           </div>
           <div class="perm-card">
             <div class="perm-info">
-              <h4>Wi-Fi URL</h4>
-              <p id="serverWifiUrl" style="color:#c084fc; font-family:'JetBrains Mono',monospace;">http://127.0.0.1:3002</p>
+              <h4>Wi-Fi IP</h4>
+              <p id="serverWifiUrl" style="color:#c084fc;">http://127.0.0.1:3002</p>
             </div>
             <button class="primary-btn" id="btnCopyWifiUrl">Copy</button>
           </div>
-          <div style="margin-top: 10px; background:rgba(255,255,255,0.04); padding:10px; border-radius:10px;">
-            <p style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.5;">
-              <code>GET /api/health</code> | <code>GET /api/tree</code> | <code>POST /api/scroll</code> | <code>POST /api/tap</code> | <code>POST /api/longpress</code> | <code>POST /api/click-text</code>
-            </p>
-          </div>
         </div>
       </div>
     </div>
 
-    <!-- Settings Modal -->
-    <div id="modalSettings" class="modal-overlay hidden">
-      <div class="modal-sheet">
-        <div class="modal-header">
-          <h3>⚙️ Cloud, AI & Voice Studio</h3>
-          <button id="btnCloseSettings" class="close-sheet-btn">&times;</button>
-        </div>
-        <div class="modal-body">
-          <!-- 1. Render Cloud Backend Section -->
-          <div class="settings-card">
-            <div class="section-title-row">
-              <h4 style="color:#38bdf8;">☁️ Render Always-On Backend</h4>
-              <span class="badge-kokoro-model" style="background:rgba(56,189,248,0.18); color:#38bdf8;">24/7 Cloud</span>
-            </div>
-            <label class="form-label">Render Web Service URL:</label>
-            <input type="text" id="inputRenderUrl" class="text-input" value="https://myraa-ai-assistant-bfc8.onrender.com" placeholder="https://myraa-ai-assistant-bfc8.onrender.com" />
-            <div class="api-test-row">
-              <button id="btnTestRender" class="btn-test-key" type="button">⚡ Ping & Test</button>
-              <button id="btnSaveRender" class="primary-btn" style="flex:1;" type="button">Save URL</button>
-            </div>
-            <div id="renderResultBox" class="test-result-box hidden"></div>
-          </div>
-
-          <!-- 2. Google Gemini API Key -->
-          <div class="settings-card">
-            <h4 style="color:#c084fc; margin-bottom:6px;">🤖 Google Gemini Brain Key</h4>
-            <input type="password" id="inputApiKey" class="text-input" placeholder="AIzaSy..." />
-            <div class="api-test-row">
-              <button id="btnTestKey" class="btn-test-key" type="button">
-                <span id="testBtnSpinner" class="test-spinner hidden"></span>
-                <span>⚡ Test API Key</span>
-              </button>
-              <button id="btnSaveKey" class="primary-btn" style="flex: 1;" type="button">Save Key</button>
-            </div>
-            <div id="testResultBox" class="test-result-box hidden"></div>
-          </div>
-
-          <!-- 3. Cute Voice Engine Studio -->
-          <div class="settings-card">
-            <div class="section-title-row">
-              <h4 style="color: #f472b6;">🌸 MYRAA Cute Voice Studio</h4>
-              <span class="badge-kokoro-model">Neural</span>
-            </div>
-
-            <label class="form-label" style="margin-top: 8px;">Active Voice Engine:</label>
-            <select id="selectVoiceEngine" class="text-input">
-              <option value="render" selected>☁️ Render Cute Neural Voice (Swara / Ana / Neerja)</option>
-              <option value="aoede">✨ Gemini Aoede Studio (2.5 Flash TTS)</option>
-              <option value="colab">⚡ Google Colab Indic LoRA Server</option>
-              <option value="google_neural">🌟 Direct Neural Stream (No Server Needed)</option>
-              <option value="elevenlabs">🎙️ ElevenLabs Ultra-Realistic</option>
-              <option value="system_tts">📱 Android System TTS</option>
-            </select>
-
-            <div id="renderVoiceConfig" style="margin-top: 10px;">
-              <label class="form-label">Render Cute Voice Profile:</label>
-              <select id="selectRenderVoice" class="text-input">
-                <option value="myraa_sweet">💖 MYRAA Sweet (Swara Cute Hindi/Hinglish)</option>
-                <option value="myraa_anime">🌸 MYRAA Anime (Ana Bubbly & High)</option>
-                <option value="myraa_soft">🍃 MYRAA Soft (Neerja Calm Indian)</option>
-                <option value="myraa_ava">💎 MYRAA Ava (Multilingual Natural)</option>
-              </select>
-            </div>
-
-            <div id="colabConfig" style="margin-top: 10px; display: none;">
-              <label class="form-label">Colab / TryCloudflare URL:</label>
-              <input type="text" id="inputColabUrl" class="text-input" placeholder="https://....trycloudflare.com/speak" />
-            </div>
-
-            <div id="elevenLabsConfig" style="margin-top: 10px; display: none;">
-              <label class="form-label">ElevenLabs API Key:</label>
-              <input type="password" id="inputElevenKey" class="text-input" placeholder="xi-api-key..." />
-              <label class="form-label" style="margin-top: 8px;">Voice ID:</label>
-              <input type="text" id="inputElevenVoice" class="text-input" placeholder="21m00Tcm4TlvDq8ikWAM" />
-              <button id="btnSaveEleven" class="primary-btn full-btn" style="margin-top: 8px;">Save ElevenLabs Key</button>
-            </div>
-
-            <div style="display: flex; gap: 12px; margin-top: 12px;">
-              <div style="flex: 1;">
-                <label class="form-label" id="labelPitch">Pitch: 1.28x</label>
-                <input type="range" id="rangePitch" min="0.8" max="1.6" step="0.04" value="1.28" style="width: 100%; margin-top: 4px;" />
-              </div>
-              <div style="flex: 1;">
-                <label class="form-label" id="labelSpeed">Speed: 1.00x</label>
-                <input type="range" id="rangeSpeed" min="0.8" max="1.4" step="0.04" value="1.00" style="width: 100%; margin-top: 4px;" />
-              </div>
-            </div>
-
-            <div style="display: flex; gap: 8px; margin-top: 14px;">
-              <button id="btnTestVoice" class="primary-btn" style="flex: 1;">🔊 Test Voice</button>
-              <button id="btnOpenTtsSettings" class="header-pill-btn" style="flex: 1; justify-content: center;">⚙️ Phone TTS</button>
-            </div>
-          </div>
-
-          <button id="btnOpenPermsFromSettings" class="primary-btn full-btn" style="margin-top: 6px;">🛡️ Open Accessibility & Skydive Permissions</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Memories Modal -->
+    <!-- Modal 6: Memories -->
     <div id="modalMemories" class="modal-overlay hidden">
       <div class="modal-sheet">
         <div class="modal-header">
-          <h3>🧠 MYRAA Cloud & Local Memories</h3>
-          <button id="btnCloseMemories" class="close-sheet-btn">&times;</button>
+          <h3>🧠 MYRAA Memories</h3>
+          <button class="close-sheet-btn" data-close="modalMemories">&times;</button>
         </div>
         <div class="modal-body">
-          <div style="display:flex; gap:8px; margin-bottom:12px;">
-            <input type="text" id="inputNewMemory" class="text-input" style="margin-top:0; flex:1;" placeholder="Add memory (e.g. Mera favourite gaana...)"/>
-            <button id="btnAddMemory" class="primary-btn">Add</button>
+          <div class="skydive-row" style="margin-bottom: 12px;">
+            <input type="text" id="inputNewMemory" class="text-input" style="margin-top:0; flex:1;" placeholder="Nayi baat yaad karwayein..." />
+            <button id="btnAddMemory" class="primary-btn">Save</button>
           </div>
           <div id="memoriesList"></div>
         </div>
