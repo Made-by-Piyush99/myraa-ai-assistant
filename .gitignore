@@ -47,3 +47,6 @@ jiopc/secrets.json
 logs/
 .DS_Store
 Thumbs.db
+
+render_backend/__pycache__/
+render_backend/data/

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: myraa-ai-backend
+    runtime: python
+    plan: free
+    rootDir: render_backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: COLAB_TTS_URL
+        sync: false

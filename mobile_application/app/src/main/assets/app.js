@@ -1,16 +1,12 @@
 /**
- * MYRAA Mobile Core Application Controller
- * Features:
- * - Real-time Voice Recognition & Audio Reactive Visualizer
- * - Gemini 2.5 / 1.5 Flash Direct API Integration with Tool Calling
- * - Autonomous Mobile Actions (Touch, Swipe, Navigation, Apps, Flashlight, Location, Battery)
- * - Offline Fast Command Execution Engine
- * - Android Native TTS (Hindi/English) Voice Response
- * - Anime Holographic Avatar State Transitions (idle, thinking, talking)
+ * MYRAA Mobile Core Controller (V2.0)
+ * - Always-On Render Cloud Backend (Cute Neural Voice, Skydive Planner, Cloud Chat & Memory Sync)
+ * - Skydive Autonomous Screen Pilot + Accessibility Touch Automation
+ * - Native Android SpeechRecognizer + Web Speech fallback
+ * - Gemini 2.5 Flash Function Calling
  */
-
 (function() {
-  // DOM Elements
+  // Core DOM
   const btnMicCall = document.getElementById('btnMicCall');
   const micIconOff = document.getElementById('micIconOff');
   const micIconOn = document.getElementById('micIconOn');
@@ -18,14 +14,24 @@
   const statusText = document.getElementById('statusText');
   const speakingBadge = document.getElementById('speakingBadge');
   const subtitleText = document.getElementById('subtitleText');
+  const subtitleVoiceTag = document.getElementById('subtitleVoiceTag');
   const liveLatency = document.getElementById('liveLatency');
+  const btnReplayVoice = document.getElementById('btnReplayVoice');
+  const canvas = document.getElementById('visualizerCanvas');
+
+  // Header Pills
+  const btnCloudStatus = document.getElementById('btnCloudStatus');
+  const cloudIcon = document.getElementById('cloudIcon');
+  const cloudLabel = document.getElementById('cloudLabel');
   const btnAccessibility = document.getElementById('btnAccessibility');
   const accessIcon = document.getElementById('accessIcon');
   const accessLabel = document.getElementById('accessLabel');
   const btnOverlayToggle = document.getElementById('btnOverlayToggle');
-  const canvas = document.getElementById('visualizerCanvas');
+  const btnServerStatus = document.getElementById('btnServerStatus');
+  const btnOpenMemories = document.getElementById('btnOpenMemories');
+  const btnSettings = document.getElementById('btnSettings');
 
-  // Text Command Input Bar
+  // Command Bar
   const inputUserCommand = document.getElementById('inputUserCommand');
   const btnSendCommand = document.getElementById('btnSendCommand');
 
@@ -34,905 +40,47 @@
   const vThinking = document.getElementById('videoThinking');
   const vTalking = document.getElementById('videoTalking');
 
-  // Modals
-  const btnSettings = document.getElementById('btnSettings');
-  const modalSettings = document.getElementById('modalSettings');
-  const btnCloseSettings = document.getElementById('btnCloseSettings');
-  const inputApiKey = document.getElementById('inputApiKey');
-  const btnSaveKey = document.getElementById('btnSaveKey');
+  // Deck Tabs & Skydive
+  const deckTabs = document.querySelectorAll('.deck-tab');
+  const inputSkydiveGoal = document.getElementById('inputSkydiveGoal');
+  const btnStartSkydive = document.getElementById('btnStartSkydive');
+  const skydiveLogLine = document.getElementById('skydiveLogLine');
 
+  // Modals
   const modalPermissions = document.getElementById('modalPermissions');
   const btnClosePerms = document.getElementById('btnClosePerms');
   const btnGrantAccess = document.getElementById('btnGrantAccess');
   const btnGrantOverlay = document.getElementById('btnGrantOverlay');
-
-  const btnOpenMemories = document.getElementById('btnOpenMemories');
-  const modalMemories = document.getElementById('modalMemories');
-  const btnCloseMemories = document.getElementById('btnCloseMemories');
-  const memoriesList = document.getElementById('memoriesList');
-
-  // State
-  let isListening = false;
-  let audioContext = null;
-  let analyser = null;
-  let micStream = null;
-  let currentAvatarState = 'idle'; // idle | thinking | talking
-  let torchState = false;
-  let speechRecognition = null;
-  let conversationHistory = [];
-
-  // Canvas Audio Visualizer
-  const ctx = canvas.getContext('2d');
-  function resizeCanvas() {
-    canvas.width = canvas.parentElement.clientWidth;
-    canvas.height = canvas.parentElement.clientHeight;
-  }
-  window.addEventListener('resize', resizeCanvas);
-  resizeCanvas();
-
-  function drawVisualizer() {
-    requestAnimationFrame(drawVisualizer);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    if (!analyser || !isListening) return;
-
-    const bufferLength = analyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
-    analyser.getByteFrequencyData(dataArray);
-
-    const centerX = canvas.width / 2;
-    const centerY = canvas.height / 2;
-    const radius = 120;
-
-    ctx.beginPath();
-    ctx.strokeStyle = currentAvatarState === 'talking' ? 'rgba(192, 132, 252, 0.7)' : 'rgba(6, 182, 212, 0.5)';
-    ctx.lineWidth = 2.5;
-
-    for (let i = 0; i < bufferLength; i += 4) {
-      const v = dataArray[i] / 255.0;
-      const angle = (i / bufferLength) * Math.PI * 2;
-      const r = radius + (v * 45);
-      const x = centerX + Math.cos(angle) * r;
-      const y = centerY + Math.sin(angle) * r;
-
-      if (i === 0) {
-        ctx.moveTo(x, y);
-      } else {
-        ctx.lineTo(x, y);
-      }
-    }
-    ctx.closePath();
-    ctx.stroke();
-  }
-  drawVisualizer();
-
-  // Avatar Video State Switcher
-  function setAvatarState(state) {
-    if (currentAvatarState === state) return;
-    currentAvatarState = state;
-
-    [vIdle, vThinking, vTalking].forEach(v => {
-      v.classList.remove('active');
-      v.pause();
-    });
-
-    let targetVideo = vIdle;
-    if (state === 'thinking') targetVideo = vThinking;
-    else if (state === 'talking') targetVideo = vTalking;
-
-    targetVideo.classList.add('active');
-    targetVideo.play().catch(() => {});
-
-    if (state === 'talking') {
-      speakingBadge.classList.remove('hidden');
-    } else {
-      speakingBadge.classList.add('hidden');
-    }
-  }
-
-  // Update Accessibility & Overlay Status in Header
-  function updateServiceStatus() {
-    if (typeof MobileBridge !== 'undefined') {
-      const accessOk = MobileBridge.isAccessibilityActive();
-      if (accessOk) {
-        btnAccessibility.classList.remove('pill-warning');
-        btnAccessibility.classList.add('pill-success');
-        accessIcon.textContent = '⚡';
-        accessLabel.textContent = 'Access ON';
-      } else {
-        btnAccessibility.classList.remove('pill-success');
-        btnAccessibility.classList.add('pill-warning');
-        accessIcon.textContent = '⚠️';
-        accessLabel.textContent = 'Access';
-      }
-    }
-  }
-  setInterval(updateServiceStatus, 2000);
-  updateServiceStatus();
-
-  // Initialize Speech Recognition
-  function initSpeechRecognition() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRec) {
-      speechRecognition = new SpeechRec();
-      speechRecognition.continuous = false;
-      speechRecognition.interimResults = false;
-      speechRecognition.lang = 'hi-IN';
-
-      speechRecognition.onresult = function(event) {
-        if (event.results && event.results.length > 0) {
-          const transcript = event.results[0][0].transcript;
-          handleUserQuery(transcript);
-        }
-      };
-
-      speechRecognition.onerror = function(err) {
-        console.warn('Speech recognition notice:', err.error);
-        stopListeningMode();
-      };
-
-      speechRecognition.onend = function() {
-        if (isListening) {
-          stopListeningMode();
-        }
-      };
-    }
-  }
-  initSpeechRecognition();
-
-  // Voice Mic Toggle
-  btnMicCall.addEventListener('click', async () => {
-    if (isListening) {
-      stopListeningMode();
-    } else {
-      await startListeningMode();
-    }
-  });
-
-  async function startListeningMode() {
-    try {
-      MobileBridge.vibrate(50);
-      statusText.textContent = "Listening to you...";
-      statusDot.classList.add('connected');
-      btnMicCall.classList.add('active');
-      micIconOff.classList.add('hidden');
-      micIconOn.classList.remove('hidden');
-      isListening = true;
-
-      // Audio Context for reactive visualizer
-      if (!audioContext) {
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        const source = audioContext.createMediaStreamSource(micStream);
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 128;
-        source.connect(analyser);
-      }
-
-      // Start recognition
-      if (speechRecognition) {
-        try {
-          speechRecognition.start();
-        } catch (e) {
-          console.log('Recognition restart:', e);
-        }
-      }
-    } catch (err) {
-      console.warn("Mic access notice:", err);
-      statusText.textContent = "Tap Mic to Talk";
-      isListening = false;
-    }
-  }
-
-  function stopListeningMode() {
-    isListening = false;
-    btnMicCall.classList.remove('active');
-    micIconOff.classList.remove('hidden');
-    micIconOn.classList.add('hidden');
-    statusDot.classList.remove('connected');
-    statusText.textContent = "Tap Mic to Talk";
-
-    if (speechRecognition) {
-      try { speechRecognition.stop(); } catch (e) {}
-    }
-  }
-
-  // Handle Text Command Send
-  if (btnSendCommand && inputUserCommand) {
-    btnSendCommand.addEventListener('click', () => {
-      const q = inputUserCommand.value.trim();
-      if (q) {
-        inputUserCommand.value = '';
-        handleUserQuery(q);
-      }
-    });
-
-    inputUserCommand.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        const q = inputUserCommand.value.trim();
-        if (q) {
-          inputUserCommand.value = '';
-          handleUserQuery(q);
-        }
-      }
-    });
-  }
-
-  // Speak and Display Response
-  function speakAndDisplay(text) {
-    subtitleText.textContent = text;
-    setAvatarState('talking');
-    statusText.textContent = "MYRAA Speaking...";
-
-    MobileBridge.speak(text);
-
-    // Estimate speaking duration: ~150 words per minute -> 400ms per word + 1s buffer
-    const wordCount = text.split(/\s+/).length;
-    const durationMs = Math.max(2500, wordCount * 350 + 1000);
-
-    setTimeout(() => {
-      setAvatarState('idle');
-      statusText.textContent = "Tap Mic to Talk";
-      liveLatency.textContent = "Ready";
-    }, durationMs);
-  }
-
-  // Studio Audio Playback Engine (Gapless Aoede Voice like PC & Web)
-  function playStudioAudio(base64Data, mimeType) {
-    if (!base64Data) return;
-    setAvatarState('talking');
-    statusText.textContent = "MYRAA Speaking (Studio Voice)...";
-
-    try {
-      if (window.myraaCurrentAudio) {
-        try { window.myraaCurrentAudio.pause(); } catch (e) {}
-      }
-      const audio = new Audio(`data:${mimeType || 'audio/mp3'};base64,${base64Data}`);
-      window.myraaCurrentAudio = audio;
-      audio.onended = () => {
-        setAvatarState('idle');
-        statusText.textContent = "Tap Mic to Talk";
-        liveLatency.textContent = "Ready";
-      };
-      audio.play().catch(e => {
-        console.warn("Studio audio play notice:", e);
-        MobileBridge.speak(subtitleText.textContent);
-      });
-    } catch (e) {
-      console.warn("Studio audio playback error:", e);
-      MobileBridge.speak(subtitleText.textContent);
-    }
-  }
-
-  // Core Query Processing: Offline Parser + Gemini 2.5 Flash Tool Calling
-  async function handleUserQuery(query) {
-    stopListeningMode();
-    MobileBridge.vibrate(30);
-
-    subtitleText.textContent = `Piyu: "${query}"`;
-    setAvatarState('thinking');
-    statusText.textContent = "MYRAA soch rahi hai...";
-    liveLatency.textContent = "Thinking...";
-
-    // 1. Check Fast Offline Commands
-    const localHandled = executeOfflineCommand(query);
-    if (localHandled) return;
-
-    // 2. Online Gemini API Call
-    const apiKey = localStorage.getItem('MYRAA_API_KEY');
-    if (apiKey && apiKey.trim().length > 10) {
-      await callGeminiApi(query, apiKey.trim());
-    } else {
-      setTimeout(() => {
-        speakAndDisplay("Maine aapka command suna Piyu! Deep conversations aur custom AI actions ke liye Settings (⚙️) me jakar apna Gemini API Key save karein.");
-      }, 600);
-    }
-  }
-
-  // Fast Offline Command Matcher
-  function executeOfflineCommand(text) {
-    const q = text.toLowerCase();
-
-    // YouTube
-    if (q.includes('youtube') || q.includes('yt')) {
-      speakAndDisplay("YouTube open kar rahi hoon, Piyu!");
-      setTimeout(() => MobileBridge.openApp('com.google.android.youtube'), 600);
-      return true;
-    }
-
-    // WhatsApp Send Message & Open
-    if (q.includes('whatsapp')) {
-      if (q.includes('message') || q.includes('bhejo') || q.includes('send') || q.includes('karo') || q.includes('msg')) {
-        let target = "";
-        let message = "";
-        if (text.includes(':')) {
-          const parts = text.split(':');
-          message = parts.slice(1).join(':').trim();
-          target = parts[0].replace(/whatsapp/gi, '').replace(/par/gi, '').replace(/ko/gi, '').replace(/message/gi, '').replace(/bhejo/gi, '').replace(/send/gi, '').replace(/to/gi, '').trim();
-        } else {
-          const clean = text.replace(/whatsapp/gi, '').replace(/par/gi, '').replace(/message/gi, '').replace(/bhejo/gi, '').trim();
-          const words = clean.split(/\s+/);
-          if (words.length > 1) {
-            target = words[0].replace(/ko$/i, '');
-            message = words.slice(1).join(' ');
-          } else {
-            target = clean;
-            message = "Hello!";
-          }
-        }
-        speakAndDisplay(`${target ? target + ' ko ' : ''}WhatsApp message send kar rahi hoon!`);
-        MobileBridge.sendWhatsApp(target, message);
-        return true;
-      } else {
-        speakAndDisplay("WhatsApp open kar rahi hoon!");
-        setTimeout(() => MobileBridge.openApp('com.whatsapp'), 600);
-        return true;
-      }
-    }
-
-    // Instagram
-    if (q.includes('instagram') || q.includes('insta')) {
-      speakAndDisplay("Instagram open kar rahi hoon!");
-      setTimeout(() => MobileBridge.openApp('com.instagram.android'), 600);
-      return true;
-    }
-
-    // Flashlight / Torch
-    if (q.includes('torch on') || q.includes('flashlight on') || q.includes('light on')) {
-      torchState = true;
-      MobileBridge.setFlashlight(true);
-      speakAndDisplay("Flashlight on kar di hai!");
-      return true;
-    }
-    if (q.includes('torch off') || q.includes('flashlight off') || q.includes('light off') || q.includes('torch band')) {
-      torchState = false;
-      MobileBridge.setFlashlight(false);
-      speakAndDisplay("Flashlight band kar di hai!");
-      return true;
-    }
-
-    // Home Screen
-    if (q.includes('home') || q.includes('home screen') || q.includes('screen par jao')) {
-      speakAndDisplay("Home screen par aa gaye hain!");
-      setTimeout(() => MobileBridge.pressHome(), 400);
-      return true;
-    }
-
-    // Back
-    if (q.includes('back') || q.includes('peeche')) {
-      speakAndDisplay("Back kar diya!");
-      setTimeout(() => MobileBridge.pressBack(), 300);
-      return true;
-    }
-
-    // Battery
-    if (q.includes('battery') || q.includes('charge')) {
-      const bat = MobileBridge.getBattery();
-      if (bat.success) {
-        speakAndDisplay(`Aapka phone ${bat.level}% charged hai ${bat.isCharging ? 'aur charging ho raha hai' : ''}.`);
-      } else {
-        speakAndDisplay("Battery status check nahi ho paya.");
-      }
-      return true;
-    }
-
-    // Location
-    if (q.includes('location') || q.includes('kaha hoon') || q.includes('gps')) {
-      const loc = MobileBridge.getLocation();
-      if (loc.success) {
-        speakAndDisplay(`Aapki location: Latitude ${loc.latitude.toFixed(3)}, Longitude ${loc.longitude.toFixed(3)}.`);
-      } else {
-        speakAndDisplay("Location fetch nahi hui, please GPS on karein.");
-      }
-      return true;
-    }
-
-    // Scroll down / up
-    if (q.includes('scroll down') || q.includes('neeche scroll')) {
-      speakAndDisplay("Neeche scroll kar diya!");
-      MobileBridge.swipe(500, 1500, 500, 500, 300);
-      return true;
-    }
-    if (q.includes('scroll up') || q.includes('upar scroll')) {
-      speakAndDisplay("Upar scroll kar diya!");
-      MobileBridge.swipe(500, 500, 500, 1500, 300);
-      return true;
-    }
-
-    // Screenshot
-    if (q.includes('screenshot') || q.includes('photo khicho') || q.includes('capture screen')) {
-      speakAndDisplay("Screenshot capture kar liya!");
-      setTimeout(() => MobileBridge.takeScreenshot(), 400);
-      return true;
-    }
-
-    // Lock Screen
-    if (q.includes('lock screen') || q.includes('phone lock') || q.includes('screen lock')) {
-      speakAndDisplay("Phone lock kar rahi hoon!");
-      setTimeout(() => MobileBridge.lockScreen(), 400);
-      return true;
-    }
-
-    // Read Screen
-    if (q.includes('screen padho') || q.includes('read screen') || q.includes('screen par kya hai') || q.includes('kya likha hai')) {
-      speakAndDisplay("Screen scan kar rahi hoon...");
-      setTimeout(() => {
-        const txt = MobileBridge.dumpScreenText();
-        const shortTxt = txt ? txt.replace(/\s+/g, ' ').substring(0, 120) : "Screen empty hai.";
-        speakAndDisplay(`Screen par ye likha hai: ${shortTxt}`);
-      }, 700);
-      return true;
-    }
-
-    // Server Info
-    if (q.includes('server') || q.includes('port 3002') || q.includes('local server')) {
-      const s = MobileBridge.getServerInfo();
-      speakAndDisplay(`Port 3002 par local server active hai! IP address ${s.ip} hai.`);
-      const modalServer = document.getElementById('modalServer');
-      if (modalServer) modalServer.classList.remove('hidden');
-      return true;
-    }
-
-    // Click by Text (e.g. "click search", "click subscribe", "click next")
-    if (q.startsWith('click ') || q.startsWith('tap ') || q.includes('par click karo')) {
-      let target = q.replace(/^click\s+|^tap\s+/i, '').replace(/par click karo/i, '').trim();
-      if (target) {
-        speakAndDisplay(`${target} par click kar rahi hoon!`);
-        MobileBridge.clickByText(target);
-        return true;
-      }
-    }
-
-    // Type text (e.g. "type hello", "likho hello")
-    if (q.startsWith('type ') || q.startsWith('likho ')) {
-      let textToType = q.replace(/^type\s+|^likho\s+/i, '').trim();
-      if (textToType) {
-        speakAndDisplay(`${textToType} type kar rahi hoon!`);
-        MobileBridge.typeText(textToType);
-        return true;
-      }
-    }
-
-    // Greeting
-    if (q.includes('hello') || q.includes('namaste') || q.includes('kaise ho') || q.includes('kaisi ho') || q.includes('hi myraa')) {
-      speakAndDisplay("Namaste Piyu! Main badhiya hoon. Aapke poore phone ke super controls mere pass hain, batayiye kya karoon?");
-      return true;
-    }
-
-    return false;
-  }
-
-  // Gemini API Tool Calling Definitions
-  const geminiTools = [
-    {
-      functionDeclarations: [
-        {
-          name: "openApp",
-          description: "Launches any application on the Android device by name (e.g. youtube, whatsapp, chrome, settings, camera, instagram).",
-          parameters: {
-            type: "OBJECT",
-            properties: {
-              appName: { type: "STRING", description: "The common name of the app to launch." }
-            },
-            required: ["appName"]
-          }
-        },
-        {
-          name: "setFlashlight",
-          description: "Turns the mobile camera torch / flashlight on or off.",
-          parameters: {
-            type: "OBJECT",
-            properties: {
-              enable: { type: "BOOLEAN", description: "true to turn torch ON, false to turn torch OFF." }
-            },
-            required: ["enable"]
-          }
-        },
-        {
-          name: "pressHome",
-          description: "Navigates to the Android home screen.",
-          parameters: { type: "OBJECT", properties: {} }
-        },
-        {
-          name: "pressBack",
-          description: "Performs an Android Back navigation.",
-          parameters: { type: "OBJECT", properties: {} }
-        },
-        {
-          name: "scrollScreen",
-          description: "Scrolls or swipes the phone screen in a specified direction (down, up, left, right).",
-          parameters: {
-            type: "OBJECT",
-            properties: {
-              direction: { type: "STRING", enum: ["down", "up", "left", "right"], description: "Scroll direction" }
-            },
-            required: ["direction"]
-          }
-        },
-        {
-          name: "getBatteryStatus",
-          description: "Returns the current battery level percentage and charging state.",
-          parameters: { type: "OBJECT", properties: {} }
-        },
-        {
-          name: "sendWhatsAppMessage",
-          description: "Sends a WhatsApp message to a specific contact or phone number. Use when the user asks to send a WhatsApp message, chat with someone on WhatsApp, or send a text on WhatsApp.",
-          parameters: {
-            type: "OBJECT",
-            properties: {
-              contactOrNumber: { type: "STRING", description: "The contact name (e.g. Rahul, Piyush, Mummy) or phone number." },
-              message: { type: "STRING", description: "The message text to send." }
-            },
-            required: ["message"]
-          }
-        },
-        {
-          name: "takeScreenshot",
-          description: "Captures a screenshot of the phone screen.",
-          parameters: { type: "OBJECT", properties: {} }
-        },
-        {
-          name: "lockScreen",
-          description: "Locks the Android phone screen.",
-          parameters: { type: "OBJECT", properties: {} }
-        },
-        {
-          name: "clickText",
-          description: "Clicks on any button or text element visible on the screen.",
-          parameters: {
-            type: "OBJECT",
-            properties: {
-              text: { type: "STRING", description: "The text of the button to click." }
-            },
-            required: ["text"]
-          }
-        },
-        {
-          name: "typeText",
-          description: "Types text into the active input box on the screen.",
-          parameters: {
-            type: "OBJECT",
-            properties: {
-              text: { type: "STRING", description: "The text to type." }
-            },
-            required: ["text"]
-          }
-        },
-        {
-          name: "readScreenContent",
-          description: "Extracts and reads the visible text and buttons currently on the user's screen.",
-          parameters: { type: "OBJECT", properties: {} }
-        }
-      ]
-    }
-  ];
-
-  const systemInstruction = {
-    parts: [
-      {
-        text: `You are MYRAA, a hyper-intelligent, loyal, and friendly personal AI assistant created by and for Piyush (Piyu).
-You are running as a native Android app on Piyush's mobile phone with full Super Access permissions (Accessibility Touch Control, Screen Reading, Overlay, App Launching, Hardware Flashlight, GPS).
-- Always talk in natural, polite, respectful Hindi / Hinglish.
-- Call Piyush 'Piyu' warmly.
-- If the user asks you to operate their phone (open an app, scroll, go home, turn on torch, read screen, check battery), ALWAYS call the matching tool function immediately.
-- Keep your verbal responses concise, witty, engaging, and clear so they sound natural when spoken aloud via Text-to-Speech.`
-      }
-    ]
-  };
-
-  // Call Gemini REST API directly
-  async function callGeminiApi(query, apiKey) {
-    const startTime = Date.now();
-    try {
-      conversationHistory.push({
-        role: "user",
-        parts: [{ text: query }]
-      });
-
-      // Keep last 10 turns
-      if (conversationHistory.length > 10) {
-        conversationHistory = conversationHistory.slice(-10);
-      }
-
-      const model = "gemini-1.5-flash";
-      const payload = {
-        systemInstruction: systemInstruction,
-        contents: conversationHistory,
-        tools: geminiTools
-      };
-
-      let data = null;
-      // 1. Try Native Android Bridge first (direct Java HTTPS, 0 CORS origin issues)
-      if (typeof MobileBridge !== 'undefined' && typeof MobileBridge.callGeminiNative === 'function') {
-        data = MobileBridge.callGeminiNative(model, apiKey, payload);
-      }
-
-      // 2. Fallback to standard fetch if in desktop browser dev mode
-      if (!data) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        data = await res.json();
-      }
-
-      const elapsed = Date.now() - startTime;
-      liveLatency.textContent = `${elapsed}ms`;
-
-      if (data.error) {
-        console.error("Gemini API error:", data.error);
-        speakAndDisplay(`Gemini API error: ${data.error.message || 'Key invalid'}`);
-        return;
-      }
-
-      const candidate = data.candidates && data.candidates[0];
-      if (!candidate || !candidate.content) {
-        speakAndDisplay("Maaf kijiye Piyu, mujhe response generate karne me dikkat aayi.");
-        return;
-      }
-
-      const parts = candidate.content.parts || [];
-      let toolCalled = false;
-      let replySpeech = "";
-      let audioPlayed = false;
-
-      for (const part of parts) {
-        if (part.inlineData && part.inlineData.data) {
-          playStudioAudio(part.inlineData.data, part.inlineData.mimeType || "audio/mp3");
-          audioPlayed = true;
-        } else if (part.functionCall) {
-          toolCalled = true;
-          const fn = part.functionCall;
-          const resultText = handleGeminiToolCall(fn.name, fn.args || {});
-          replySpeech += (replySpeech ? " " : "") + resultText;
-        } else if (part.text) {
-          replySpeech += (replySpeech ? " " : "") + part.text;
-        }
-      }
-
-      conversationHistory.push(candidate.content);
-      if (audioPlayed) {
-        subtitleText.textContent = replySpeech || "MYRAA (Studio Voice Active)";
-      } else {
-        speakAndDisplay(replySpeech || "Command execute kar diya hai!");
-      }
-
-    } catch (err) {
-      console.error("Gemini API fetch exception:", err);
-      // Fallback
-      executeOfflineCommand(query);
-    }
-  }
-
-  // Handle Tool Calls returned by Gemini
-  function handleGeminiToolCall(name, args) {
-    switch (name) {
-      case "sendWhatsAppMessage":
-        const target = args.contactOrNumber || args.target || "";
-        const msg = args.message || "";
-        MobileBridge.sendWhatsApp(target, msg);
-        return `${target ? target + ' ko ' : ''}WhatsApp par message dispatch kiya: "${msg}"!`;
-
-      case "takeScreenshot":
-        MobileBridge.takeScreenshot();
-        return "Screenshot capture kar liya!";
-
-      case "lockScreen":
-        MobileBridge.lockScreen();
-        return "Screen lock kar di hai!";
-
-      case "clickText":
-        MobileBridge.clickByText(args.text);
-        return `${args.text} par click kar diya!`;
-
-      case "typeText":
-        MobileBridge.typeText(args.text);
-        return `${args.text} type kar diya!`;
-
-      case "openApp":
-        const app = args.appName || "youtube";
-        MobileBridge.openApp(app);
-        return `${app} open kar rahi hoon!`;
-
-      case "setFlashlight":
-        const enable = !!args.enable;
-        MobileBridge.setFlashlight(enable);
-        return enable ? "Flashlight on kar di hai!" : "Flashlight off kar di hai!";
-
-      case "pressHome":
-        MobileBridge.pressHome();
-        return "Home screen par aa gaye!";
-
-      case "pressBack":
-        MobileBridge.pressBack();
-        return "Back navigate kiya!";
-
-      case "scrollScreen":
-        if (args.direction === 'up') {
-          MobileBridge.swipe(500, 500, 500, 1500, 300);
-          return "Upar scroll kar diya!";
-        } else {
-          MobileBridge.swipe(500, 1500, 500, 500, 300);
-          return "Neeche scroll kar diya!";
-        }
-
-      case "getBatteryStatus":
-        const bat = MobileBridge.getBattery();
-        return `Battery level ${bat.level}% hai.`;
-
-      case "readScreenContent":
-        const txt = MobileBridge.dumpScreenText();
-        return `Screen content: ${txt.substring(0, 120)}`;
-
-      default:
-        MobileBridge.executeMobileTool(name, args);
-        return "Command complete ho gaya!";
-    }
-  }
-
-  // Quick Action Buttons Handler
-  document.querySelectorAll('.pill-action').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tool = btn.getAttribute('data-tool');
-      MobileBridge.vibrate(30);
-
-      switch (tool) {
-        case 'open_youtube':
-          speakAndDisplay("YouTube open kar rahi hoon!");
-          setTimeout(() => MobileBridge.openApp('com.google.android.youtube'), 600);
-          break;
-
-        case 'open_whatsapp':
-          speakAndDisplay("WhatsApp open kar rahi hoon!");
-          setTimeout(() => MobileBridge.openApp('com.whatsapp'), 600);
-          break;
-
-        case 'mobile_home':
-          speakAndDisplay("Home screen par jaa rahi hoon!");
-          setTimeout(() => MobileBridge.pressHome(), 400);
-          break;
-
-        case 'mobile_torch':
-          torchState = !torchState;
-          MobileBridge.setFlashlight(torchState);
-          btn.textContent = torchState ? '🔦 Torch ON' : '🔦 Flashlight';
-          speakAndDisplay(torchState ? "Flashlight on kar di hai." : "Flashlight band kar di hai.");
-          break;
-
-        case 'mobile_location':
-          const loc = MobileBridge.getLocation();
-          if (loc.success) {
-            speakAndDisplay(`Aapki location: Latitude ${loc.latitude.toFixed(3)}, Longitude ${loc.longitude.toFixed(3)}.`);
-          } else {
-            speakAndDisplay("Location fetch nahi ho saki. Kripya GPS on karein.");
-          }
-          break;
-
-        case 'mobile_battery':
-          const bat = MobileBridge.getBattery();
-          if (bat.success) {
-            speakAndDisplay(`Aapka phone ${bat.level}% charged hai ${bat.isCharging ? 'aur charging ho raha hai' : ''}.`);
-          }
-          break;
-
-        case 'mobile_read':
-          speakAndDisplay("Screen scan kar rahi hoon...");
-          setTimeout(() => {
-            const screenText = MobileBridge.dumpScreenText();
-            speakAndDisplay(`Screen content scanned:\n${screenText.substring(0, 100)}`);
-          }, 800);
-          break;
-
-        case 'mobile_screenshot':
-          speakAndDisplay("Screenshot capture kar liya!");
-          setTimeout(() => MobileBridge.takeScreenshot(), 400);
-          break;
-
-        case 'mobile_lock':
-          speakAndDisplay("Screen lock kar rahi hoon!");
-          setTimeout(() => MobileBridge.lockScreen(), 400);
-          break;
-      }
-    });
-  });
-
-  // Permissions Modal
-  btnAccessibility.addEventListener('click', () => {
-    modalPermissions.classList.remove('hidden');
-  });
-  btnClosePerms.addEventListener('click', () => {
-    modalPermissions.classList.add('hidden');
-  });
-  btnGrantAccess.addEventListener('click', () => {
-    MobileBridge.openAccessibilitySettings();
-  });
-  btnGrantOverlay.addEventListener('click', () => {
-    MobileBridge.openOverlaySettings();
-  });
-
-  // Floating Bubble Toggle
-  let bubbleActive = false;
-  btnOverlayToggle.addEventListener('click', () => {
-    MobileBridge.vibrate(40);
-    bubbleActive = !bubbleActive;
-    if (bubbleActive) {
-      MobileBridge.startFloatingBubble();
-      btnOverlayToggle.classList.add('pill-success');
-    } else {
-      MobileBridge.stopFloatingBubble();
-      btnOverlayToggle.classList.remove('pill-success');
-    }
-  });
-
-  // Local Server 3002 Modal & Status
-  const btnServerStatus = document.getElementById('btnServerStatus');
   const modalServer = document.getElementById('modalServer');
   const btnCloseServer = document.getElementById('btnCloseServer');
   const serverLocalUrl = document.getElementById('serverLocalUrl');
   const serverWifiUrl = document.getElementById('serverWifiUrl');
   const btnCopyLocalUrl = document.getElementById('btnCopyLocalUrl');
   const btnCopyWifiUrl = document.getElementById('btnCopyWifiUrl');
+  const modalSettings = document.getElementById('modalSettings');
+  const btnCloseSettings = document.getElementById('btnCloseSettings');
+  const modalMemories = document.getElementById('modalMemories');
+  const btnCloseMemories = document.getElementById('btnCloseMemories');
+  const memoriesList = document.getElementById('memoriesList');
+  const inputNewMemory = document.getElementById('inputNewMemory');
+  const btnAddMemory = document.getElementById('btnAddMemory');
 
-  function updateServerDisplay() {
-    const s = MobileBridge.getServerInfo();
-    if (s && s.running) {
-      if (serverLocalUrl) serverLocalUrl.textContent = s.localUrl;
-      if (serverWifiUrl) serverWifiUrl.textContent = s.wifiUrl;
-      if (btnServerStatus) {
-        btnServerStatus.classList.remove('pill-warning');
-        btnServerStatus.classList.add('pill-success');
-      }
-    } else {
-      if (btnServerStatus) {
-        btnServerStatus.classList.remove('pill-success');
-        btnServerStatus.classList.add('pill-warning');
-      }
-    }
-  }
-  setInterval(updateServerDisplay, 4000);
-  updateServerDisplay();
-
-  if (btnServerStatus && modalServer) {
-    btnServerStatus.addEventListener('click', () => {
-      updateServerDisplay();
-      modalServer.classList.remove('hidden');
-    });
-  }
-  if (btnCloseServer && modalServer) {
-    btnCloseServer.addEventListener('click', () => {
-      modalServer.classList.add('hidden');
-    });
-  }
-  if (btnCopyLocalUrl && serverLocalUrl) {
-    btnCopyLocalUrl.addEventListener('click', () => {
-      navigator.clipboard.writeText(serverLocalUrl.textContent);
-      alert("Localhost URL copied: " + serverLocalUrl.textContent);
-    });
-  }
-  if (btnCopyWifiUrl && serverWifiUrl) {
-    btnCopyWifiUrl.addEventListener('click', () => {
-      navigator.clipboard.writeText(serverWifiUrl.textContent);
-      alert("Wi-Fi URL copied: " + serverWifiUrl.textContent);
-    });
-  }
-
-  // Settings Modal Elements
+  // Settings Inputs
+  const inputRenderUrl = document.getElementById('inputRenderUrl');
+  const btnTestRender = document.getElementById('btnTestRender');
+  const btnSaveRender = document.getElementById('btnSaveRender');
+  const renderResultBox = document.getElementById('renderResultBox');
+  const inputApiKey = document.getElementById('inputApiKey');
+  const btnTestKey = document.getElementById('btnTestKey');
+  const btnSaveKey = document.getElementById('btnSaveKey');
+  const testBtnSpinner = document.getElementById('testBtnSpinner');
+  const testResultBox = document.getElementById('testResultBox');
   const selectVoiceEngine = document.getElementById('selectVoiceEngine');
-  const elevenLabsConfig = document.getElementById('elevenLabsConfig');
-  const kokoroConfig = document.getElementById('kokoroConfig');
+  const selectRenderVoice = document.getElementById('selectRenderVoice');
+  const renderVoiceConfig = document.getElementById('renderVoiceConfig');
   const colabConfig = document.getElementById('colabConfig');
   const inputColabUrl = document.getElementById('inputColabUrl');
-  const btnSaveColabUrl = document.getElementById('btnSaveColabUrl');
-  const btnTestColab = document.getElementById('btnTestColab');
-  const btnColabVoice = document.getElementById('btnColabVoice');
-  const subtitleVoiceTag = document.getElementById('subtitleVoiceTag');
-  const inputKokoroEndpoint = document.getElementById('inputKokoroEndpoint');
-  const kokoroCards = document.querySelectorAll('.kokoro-card');
-  const btnQuickVoice = document.getElementById('btnQuickVoice');
-  const headerVoiceName = document.getElementById('headerVoiceName');
-  const btnReplayVoice = document.getElementById('btnReplayVoice');
+  const elevenLabsConfig = document.getElementById('elevenLabsConfig');
   const inputElevenKey = document.getElementById('inputElevenKey');
   const inputElevenVoice = document.getElementById('inputElevenVoice');
   const btnSaveEleven = document.getElementById('btnSaveEleven');
@@ -942,348 +90,973 @@ You are running as a native Android app on Piyush's mobile phone with full Super
   const labelSpeed = document.getElementById('labelSpeed');
   const btnTestVoice = document.getElementById('btnTestVoice');
   const btnOpenTtsSettings = document.getElementById('btnOpenTtsSettings');
+  const btnOpenPermsFromSettings = document.getElementById('btnOpenPermsFromSettings');
 
-  const DEFAULT_COLAB_URL = 'https://mistress-mile-showtimes-closed.trycloudflare.com/speak';
+  // State
+  let isListening = false;
+  let audioContext = null;
+  let analyser = null;
+  let micStream = null;
+  let currentAvatarState = 'idle';
+  let torchState = false;
+  let speechRecognition = null;
+  let conversationHistory = [];
+  let speechResetTimer = null;
+  let isSkydiveRunning = false;
 
-  // Kokoro-82M Voice Catalog & Metadata
-  const KOKORO_VOICES = {
-    'af_bella': { name: 'Bella', tag: 'Warm & Soft', sample: 'Namaste Piyu! Main Bella hoon, aapki warm aur caring AI companion.' },
-    'af_sky': { name: 'Sky', tag: 'Bubbly & Cute', sample: 'Hey Piyu! Main Sky hoon, super cute aur hamesha ready to help!' },
-    'af_nicole': { name: 'Nicole', tag: 'Whisper & Calm', sample: 'Hello Piyu, main Nicole hoon. Bilkul calm aur whispery tone mein baat karne ke liye.' },
-    'af_heart': { name: 'Heart', tag: 'Anime Caring', sample: 'Namaste Piyu-senpai! Main Heart hoon, aapki sweet anime companion!' }
+  // Speech Bridge Callbacks from MobileBridge Audio Players
+  window.onMyraaSpeechStarted = function(label) {
+    setAvatarState('talking');
+    statusText.textContent = `Speaking (${label || 'Cute Voice'})`;
+    if (subtitleVoiceTag && label) subtitleVoiceTag.textContent = label;
+    if (speechResetTimer) clearTimeout(speechResetTimer);
+    speechResetTimer = setTimeout(() => {
+      if (currentAvatarState === 'talking') {
+        setAvatarState('idle');
+        statusText.textContent = 'Tap Mic to Talk';
+      }
+    }, 18000);
   };
-  const KOKORO_LIST = ['af_bella', 'af_sky', 'af_nicole', 'af_heart'];
 
-  function setKokoroVoice(voiceId, announce = false) {
-    const targetVoice = KOKORO_VOICES[voiceId] ? voiceId : 'af_bella';
-    localStorage.setItem('MYRAA_KOKORO_VOICE', targetVoice);
-    if (headerVoiceName && KOKORO_VOICES[targetVoice]) {
-      headerVoiceName.textContent = KOKORO_VOICES[targetVoice].name;
+  window.onMyraaSpeechFinished = function() {
+    if (speechResetTimer) clearTimeout(speechResetTimer);
+    setAvatarState('idle');
+    if (!isListening) statusText.textContent = 'Tap Mic to Talk';
+    liveLatency.textContent = 'Ready';
+  };
+
+  // Native Android SpeechRecognizer Callbacks
+  window.onNativeSpeechState = function(state) {
+    if (state === 'listening') {
+      statusText.textContent = 'Sun rahi hoon...';
+      statusDot.classList.add('connected');
+    } else if (state === 'processing') {
+      statusText.textContent = 'Samajh rahi hoon...';
     }
-    kokoroCards.forEach(card => {
-      if (card.getAttribute('data-voice') === targetVoice) {
-        card.classList.add('active');
-      } else {
-        card.classList.remove('active');
+  };
+  window.onNativeSpeechPartial = function(partial) {
+    if (partial) subtitleText.textContent = `Piyu: "${partial}..."`;
+  };
+  window.onNativeSpeechResult = function(finalText) {
+    stopListeningMode();
+    if (finalText && finalText.trim()) {
+      handleUserQuery(finalText.trim());
+    }
+  };
+  window.onNativeSpeechError = function(errMsg) {
+    console.warn('Native speech notice:', errMsg);
+    stopListeningMode();
+  };
+
+  // Audio Visualizer Ring
+  const ctx = canvas.getContext('2d');
+  function resizeCanvas() {
+    if (!canvas.parentElement) return;
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  let wavePhase = 0;
+  function drawVisualizer() {
+    requestAnimationFrame(drawVisualizer);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const baseR = Math.min(canvas.width, canvas.height) * 0.34;
+
+    if (analyser && isListening) {
+      const len = analyser.frequencyBinCount;
+      const data = new Uint8Array(len);
+      analyser.getByteFrequencyData(data);
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < len; i += 3) {
+        const v = data[i] / 255;
+        const a = (i / len) * Math.PI * 2;
+        const r = baseR + v * 34;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
+      ctx.closePath();
+      ctx.stroke();
+    } else if (currentAvatarState === 'talking') {
+      wavePhase += 0.12;
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(236, 72, 153, 0.65)';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        const amp = Math.sin(i * 0.6 + wavePhase) * 10 + Math.cos(i * 0.9 - wavePhase * 1.4) * 6;
+        const r = baseR + Math.abs(amp);
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  drawVisualizer();
+
+  function setAvatarState(state) {
+    if (currentAvatarState === state) return;
+    currentAvatarState = state;
+    [vIdle, vThinking, vTalking].forEach(v => {
+      v.classList.remove('active');
+      v.pause();
     });
-    if (announce && KOKORO_VOICES[targetVoice]) {
-      speakAndDisplay(KOKORO_VOICES[targetVoice].sample);
+    const target = state === 'thinking' ? vThinking : (state === 'talking' ? vTalking : vIdle);
+    target.classList.add('active');
+    target.play().catch(() => {});
+    speakingBadge.classList.toggle('hidden', state !== 'talking');
+  }
+
+  // Deck Tab Switching
+  deckTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      deckTabs.forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.deck-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      const targetId = tab.getAttribute('data-tab');
+      const el = document.getElementById(
+        targetId === 'skydive' ? 'tabSkydive' : (targetId === 'voice' ? 'tabVoice' : 'tabQuick')
+      );
+      if (el) el.classList.add('active');
+    });
+  });
+
+  // Accessibility & Overlay Status Poller
+  function updateServiceStatus() {
+    if (typeof MobileBridge === 'undefined') return;
+    const accessOk = MobileBridge.isAccessibilityActive();
+    if (accessOk) {
+      btnAccessibility.classList.remove('pill-warning');
+      btnAccessibility.classList.add('pill-success');
+      accessIcon.textContent = '⚡';
+      accessLabel.textContent = 'Access ON';
+    } else {
+      btnAccessibility.classList.remove('pill-success');
+      btnAccessibility.classList.add('pill-warning');
+      accessIcon.textContent = '⚠️';
+      accessLabel.textContent = 'Access';
+    }
+    const overlayRunning = MobileBridge.isOverlayServiceRunning();
+    btnOverlayToggle.classList.toggle('pill-success', overlayRunning);
+  }
+  setInterval(updateServiceStatus, 2500);
+  updateServiceStatus();
+
+  // Render Always-On Cloud Heartbeat & Keep-Alive Ping
+  async function pingRenderCloud(silent) {
+    const url = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+    if (!url || url.length < 8) {
+      if (cloudIcon) cloudIcon.textContent = '☁️';
+      if (cloudLabel) cloudLabel.textContent = 'Set Cloud';
+      btnCloudStatus.classList.remove('pill-success');
+      return false;
+    }
+    const res = await MobileBridge.callHttpJson(`${url}/ping`, 'GET');
+    if (res && res.ok) {
+      if (cloudIcon) cloudIcon.textContent = '🟢';
+      if (cloudLabel) cloudLabel.textContent = 'Cloud ON';
+      btnCloudStatus.classList.add('pill-success');
+      return true;
+    } else if (!silent) {
+      if (cloudIcon) cloudIcon.textContent = '🟠';
+      if (cloudLabel) cloudLabel.textContent = 'Waking...';
+      btnCloudStatus.classList.remove('pill-success');
+    }
+    return false;
+  }
+  pingRenderCloud(false);
+  setInterval(() => pingRenderCloud(true), 240000); // keep-alive every 4 mins while open
+
+  if (btnCloudStatus) {
+    btnCloudStatus.addEventListener('click', () => {
+      modalSettings.classList.remove('hidden');
+      loadAllSettings();
+    });
+  }
+
+  // Web Speech Fallback Init
+  function initWebSpeechRecognition() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec) {
+      speechRecognition = new SpeechRec();
+      speechRecognition.continuous = false;
+      speechRecognition.interimResults = false;
+      speechRecognition.lang = 'hi-IN';
+      speechRecognition.onresult = (e) => {
+        if (e.results && e.results[0]) handleUserQuery(e.results[0][0].transcript);
+      };
+      speechRecognition.onerror = () => stopListeningMode();
+      speechRecognition.onend = () => { if (isListening) stopListeningMode(); };
+    }
+  }
+  initWebSpeechRecognition();
+
+  btnMicCall.addEventListener('click', async () => {
+    if (isListening) stopListeningMode();
+    else await startListeningMode();
+  });
+
+  async function startListeningMode() {
+    MobileBridge.stopSpeaking();
+    MobileBridge.vibrate(45);
+    isListening = true;
+    statusText.textContent = 'Sun rahi hoon...';
+    statusDot.classList.add('connected');
+    btnMicCall.classList.add('active');
+    micIconOff.classList.add('hidden');
+    micIconOn.classList.remove('hidden');
+
+    // Prefer Native Android SpeechRecognizer (works reliably in WebView)
+    const startedNative = MobileBridge.startNativeListening('hi-IN');
+    if (!startedNative) {
+      try {
+        if (!audioContext) {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          const src = audioContext.createMediaStreamSource(micStream);
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 128;
+          src.connect(analyser);
+        }
+        if (speechRecognition) speechRecognition.start();
+      } catch (err) {
+        console.warn('Mic notice:', err);
+        stopListeningMode();
+      }
     }
   }
 
-  // Quick Voice Switcher in Header
-  if (btnQuickVoice) {
-    btnQuickVoice.addEventListener('click', () => {
-      const cur = localStorage.getItem('MYRAA_KOKORO_VOICE') || 'af_bella';
-      let idx = KOKORO_LIST.indexOf(cur);
-      idx = (idx + 1) % KOKORO_LIST.length;
-      const nextVoice = KOKORO_LIST[idx];
-      setKokoroVoice(nextVoice, true);
-    });
+  function stopListeningMode() {
+    isListening = false;
+    btnMicCall.classList.remove('active');
+    micIconOff.classList.remove('hidden');
+    micIconOn.classList.add('hidden');
+    statusDot.classList.remove('connected');
+    if (currentAvatarState !== 'talking') statusText.textContent = 'Tap Mic to Talk';
+    MobileBridge.stopNativeListening();
+    if (speechRecognition) {
+      try { speechRecognition.stop(); } catch (e) {}
+    }
   }
 
-  // Replay Current Subtitle in Kokoro Voice
+  // Send Command Bar
+  function sendTypedQuery() {
+    const q = inputUserCommand.value.trim();
+    if (!q) return;
+    inputUserCommand.value = '';
+    handleUserQuery(q);
+  }
+  btnSendCommand.addEventListener('click', sendTypedQuery);
+  inputUserCommand.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') sendTypedQuery();
+  });
+
+  function speakAndDisplay(text) {
+    subtitleText.textContent = text;
+    setAvatarState('talking');
+    statusText.textContent = 'MYRAA Speaking...';
+    MobileBridge.speak(text);
+  }
+
   if (btnReplayVoice) {
-    btnReplayVoice.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const text = subtitleText ? subtitleText.textContent.replace(/^["']|["']$/g, '').trim() : '';
-      if (text) {
-        MobileBridge.speak(text);
-      }
+    btnReplayVoice.addEventListener('click', () => {
+      const txt = subtitleText.textContent.replace(/^["']|["']$/g, '').trim();
+      if (txt) MobileBridge.speak(txt);
     });
   }
 
-  // Kokoro Voice Cards Click Selection
-  kokoroCards.forEach(card => {
-    card.addEventListener('click', () => {
-      const v = card.getAttribute('data-voice');
-      setKokoroVoice(v, true);
-    });
-  });
+  // Core Query Router
+  async function handleUserQuery(query) {
+    stopListeningMode();
+    MobileBridge.vibrate(25);
+    subtitleText.textContent = `Piyu: "${query}"`;
+    setAvatarState('thinking');
+    statusText.textContent = 'Soch rahi hoon...';
+    liveLatency.textContent = 'Thinking...';
 
-  // Custom Kokoro Endpoint input handler
-  if (inputKokoroEndpoint) {
-    inputKokoroEndpoint.value = localStorage.getItem('MYRAA_KOKORO_ENDPOINT') || '';
-    inputKokoroEndpoint.addEventListener('input', () => {
-      localStorage.setItem('MYRAA_KOKORO_ENDPOINT', inputKokoroEndpoint.value.trim());
-    });
-  }
-
-  // Colab Voice Button in Header
-  if (btnColabVoice) {
-    btnColabVoice.addEventListener('click', () => {
-      localStorage.setItem('MYRAA_VOICE_ENGINE', 'colab');
-      if (selectVoiceEngine) selectVoiceEngine.value = 'colab';
-      if (colabConfig) colabConfig.style.display = 'block';
-      if (kokoroConfig) kokoroConfig.style.display = 'none';
-      if (elevenLabsConfig) elevenLabsConfig.style.display = 'none';
-      if (subtitleVoiceTag) subtitleVoiceTag.textContent = '⚡ Colab Indic LoRA';
-      speakAndDisplay("Google Colab Indic LoRA voice active ho gaya!");
-    });
-  }
-
-  // Colab Save & Test Handlers
-  if (btnSaveColabUrl && inputColabUrl) {
-    btnSaveColabUrl.addEventListener('click', () => {
-      const u = inputColabUrl.value.trim() || DEFAULT_COLAB_URL;
-      localStorage.setItem('MYRAA_COLAB_VOICE_URL', u);
-      speakAndDisplay("Colab Voice Link save ho gaya hai Piyu!");
-    });
-  }
-  if (btnTestColab && inputColabUrl) {
-    btnTestColab.addEventListener('click', () => {
-      const u = inputColabUrl.value.trim() || DEFAULT_COLAB_URL;
-      localStorage.setItem('MYRAA_COLAB_VOICE_URL', u);
-      localStorage.setItem('MYRAA_VOICE_ENGINE', 'colab');
-      speakAndDisplay("Namaste Piyu! Main aapke Google Colab Indic LoRA server se bol rahi hoon. Meri aawaz kaisi lag rahi hai?");
-    });
-  }
-
-  // Load Saved Voice Preferences
-  function loadVoiceSettings() {
-    const savedEngine = localStorage.getItem('MYRAA_VOICE_ENGINE') || 'colab';
-    if (selectVoiceEngine) {
-      selectVoiceEngine.value = savedEngine;
-      if (colabConfig) {
-        colabConfig.style.display = savedEngine === 'colab' ? 'block' : 'none';
-      }
-      if (elevenLabsConfig) {
-        elevenLabsConfig.style.display = savedEngine === 'elevenlabs' ? 'block' : 'none';
-      }
-      if (kokoroConfig) {
-        kokoroConfig.style.display = savedEngine === 'kokoro' ? 'block' : 'none';
-      }
-    }
-    if (subtitleVoiceTag) {
-      subtitleVoiceTag.textContent = savedEngine === 'colab' ? '⚡ Colab Indic LoRA' : (savedEngine === 'kokoro' ? '🌸 Kokoro-82M' : '✨ Studio Voice');
+    const q = query.toLowerCase();
+    // Skydive multi-step intent detection
+    if (q.startsWith('skydive ') || q.startsWith('dive ') || q.includes('auto control') || (q.includes('youtube') && (q.includes('search') || q.includes('bajao') || q.includes('play')))) {
+      await runSkydiveMission(query);
+      return;
     }
 
-    if (inputColabUrl) {
-      inputColabUrl.value = localStorage.getItem('MYRAA_COLAB_VOICE_URL') || DEFAULT_COLAB_URL;
+    if (executeOfflineCommand(query)) return;
+
+    const apiKey = (localStorage.getItem('MYRAA_API_KEY') || '').trim();
+    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+
+    if (apiKey.length > 10) {
+      await callGeminiApi(query, apiKey);
+    } else if (renderUrl.length > 8) {
+      await callRenderCloudChat(query, renderUrl);
+    } else {
+      speakAndDisplay("Piyu, AI conversations ke liye Settings me Gemini API Key ya Render Backend URL save karein!");
+    }
+  }
+
+  async function callRenderCloudChat(query, renderUrl) {
+    const t0 = Date.now();
+    const res = await MobileBridge.callHttpJson(`${renderUrl}/api/chat`, 'POST', {
+      query: query,
+      history: conversationHistory.slice(-8)
+    });
+    liveLatency.textContent = `${Date.now() - t0}ms`;
+    if (res && res.ok && res.json && res.json.candidates && res.json.candidates[0]) {
+      const parts = res.json.candidates[0].content.parts || [];
+      const text = parts.map(p => p.text || '').join(' ').trim();
+      conversationHistory.push({ role: 'user', parts: [{ text: query }] });
+      conversationHistory.push(res.json.candidates[0].content);
+      speakAndDisplay(text || "Main samajh gayi Piyu!");
+    } else {
+      speakAndDisplay("Render backend ko Gemini API key chahiye ya Settings me key save karein.");
+    }
+  }
+
+  // Fast Offline Device Commands
+  function executeOfflineCommand(text) {
+    const q = text.toLowerCase();
+
+    if (q === 'youtube' || q === 'youtube kholo' || q === 'open youtube') {
+      speakAndDisplay("YouTube open kar rahi hoon, Piyu!");
+      setTimeout(() => MobileBridge.openApp('com.google.android.youtube'), 500);
+      return true;
+    }
+    if (q.includes('whatsapp') && (q.includes('bhejo') || q.includes('send') || q.includes('msg') || q.includes('message'))) {
+      let target = "", message = "";
+      if (text.includes(':')) {
+        const parts = text.split(':');
+        message = parts.slice(1).join(':').trim();
+        target = parts[0].replace(/whatsapp|message|bhejo|send|ko|par|msg/gi, '').trim();
+      } else {
+        const numMatch = text.match(/(\+?\d{10,13})/);
+        if (numMatch) target = numMatch[1];
+        message = text.replace(/whatsapp|message|bhejo|send|ko|par|msg/gi, '').replace(target, '').trim();
+      }
+      speakAndDisplay(target ? `${target} ko WhatsApp par message bhej rahi hoon!` : "WhatsApp message ready kar rahi hoon!");
+      setTimeout(() => MobileBridge.sendWhatsApp(target, message || "Hello!"), 500);
+      return true;
+    }
+    if (q === 'whatsapp' || q === 'whatsapp kholo' || q === 'open whatsapp') {
+      speakAndDisplay("WhatsApp open kar rahi hoon!");
+      setTimeout(() => MobileBridge.openApp('com.whatsapp'), 500);
+      return true;
+    }
+    if (q.includes('instagram')) {
+      speakAndDisplay("Instagram open kar rahi hoon!");
+      setTimeout(() => MobileBridge.openApp('com.instagram.android'), 500);
+      return true;
+    }
+    if (q.includes('torch') || q.includes('flashlight')) {
+      const turnOn = !(q.includes('off') || q.includes('band'));
+      torchState = turnOn;
+      MobileBridge.setFlashlight(turnOn);
+      speakAndDisplay(turnOn ? "Flashlight ON kar di hai!" : "Flashlight OFF kar di hai!");
+      return true;
+    }
+    if (q.includes('battery')) {
+      const b = MobileBridge.getBattery();
+      if (b && b.success) {
+        speakAndDisplay(`Phone ${b.level}% charged hai${b.isCharging ? ' aur charging par hai' : ''}.`);
+        return true;
+      }
+    }
+    if (q.includes('location') || q.includes('kaha hu')) {
+      const loc = MobileBridge.getLocation();
+      if (loc && loc.success) {
+        speakAndDisplay(`GPS coordinates: ${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}.`);
+        return true;
+      }
+    }
+    if (q.includes('home screen') || q === 'home') {
+      speakAndDisplay("Home screen par aa rahi hoon!");
+      setTimeout(() => MobileBridge.pressHome(), 400);
+      return true;
+    }
+    if (q === 'back' || q.includes('piche jao')) {
+      speakAndDisplay("Back ja rahi hoon!");
+      setTimeout(() => MobileBridge.pressBack(), 350);
+      return true;
+    }
+    if (q.includes('scroll down') || q.includes('niche scroll')) {
+      MobileBridge.scrollDirection('down');
+      speakAndDisplay("Neeche scroll kar diya!");
+      return true;
+    }
+    if (q.includes('scroll up') || q.includes('upar scroll')) {
+      MobileBridge.scrollDirection('up');
+      speakAndDisplay("Upar scroll kar diya!");
+      return true;
+    }
+    if (q.includes('screenshot')) {
+      speakAndDisplay("Screenshot capture kar rahi hoon!");
+      setTimeout(() => MobileBridge.takeScreenshot(), 450);
+      return true;
+    }
+    if (q.includes('lock screen') || q.includes('phone lock')) {
+      speakAndDisplay("Screen lock kar rahi hoon!");
+      setTimeout(() => MobileBridge.lockScreen(), 450);
+      return true;
+    }
+    if (q.includes('read screen') || q.includes('screen padho')) {
+      const txt = MobileBridge.dumpScreenText();
+      speakAndDisplay(`Screen par likha hai: ${txt.substring(0, 140)}`);
+      return true;
+    }
+    return false;
+  }
+
+  // Skydive Autonomous Multi-Step Screen Pilot
+  async function runSkydiveMission(goal) {
+    if (isSkydiveRunning) return;
+    if (!MobileBridge.isAccessibilityActive()) {
+      speakAndDisplay("Skydive Pilot ke liye pehle Accessibility Touch Service enable karein!");
+      modalPermissions.classList.remove('hidden');
+      return;
     }
 
-    const savedKokoro = localStorage.getItem('MYRAA_KOKORO_VOICE') || 'af_bella';
-    setKokoroVoice(savedKokoro, false);
+    const apiKey = (localStorage.getItem('MYRAA_API_KEY') || '').trim();
+    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+    if (apiKey.length < 10 && renderUrl.length < 8) {
+      speakAndDisplay("Skydive AI Pilot ke liye Settings me Gemini API Key ya Render Backend URL add karein!");
+      return;
+    }
 
-    const savedPitch = localStorage.getItem('MYRAA_VOICE_PITCH') || '1.30';
-    const savedSpeed = localStorage.getItem('MYRAA_VOICE_SPEED') || '0.98';
-    if (rangePitch) rangePitch.value = savedPitch;
-    if (labelPitch) labelPitch.textContent = `Voice Pitch: ${savedPitch}x`;
-    if (rangeSpeed) rangeSpeed.value = savedSpeed;
-    if (labelSpeed) labelSpeed.textContent = `Voice Speed: ${savedSpeed}x`;
-    if (inputElevenKey) inputElevenKey.value = localStorage.getItem('MYRAA_ELEVEN_KEY') || '';
-    if (inputElevenVoice) inputElevenVoice.value = localStorage.getItem('MYRAA_ELEVEN_VOICE') || '21m00Tcm4TlvDq8ikWAM';
+    isSkydiveRunning = true;
+    const screenInfo = MobileBridge.getScreenInfo();
+    const history = [];
+    const maxSteps = 5;
 
-    MobileBridge.setVoiceSettings(parseFloat(savedPitch), parseFloat(savedSpeed));
+    if (skydiveLogLine) skydiveLogLine.textContent = `🪂 Skydive started: ${goal}`;
+    speakAndDisplay(`Skydive Pilot active! "${goal}" execute kar rahi hoon.`);
+
+    try {
+      for (let step = 1; step <= maxSteps; step++) {
+        const tree = MobileBridge.dumpInteractiveTree();
+        if (skydiveLogLine) skydiveLogLine.textContent = `Step ${step}/${maxSteps}: Scanning ${tree.length} UI elements...`;
+
+        let plan = null;
+        if (renderUrl.length > 8) {
+          const r = await MobileBridge.callHttpJson(`${renderUrl}/api/skydive/plan`, 'POST', {
+            goal: goal,
+            screenTree: tree,
+            screenWidth: screenInfo.width || 1080,
+            screenHeight: screenInfo.height || 2400,
+            step: step,
+            history: history,
+            apiKey: apiKey
+          });
+          if (r && r.ok && r.json && r.json.plan) plan = r.json.plan;
+        }
+
+        if (!plan && apiKey.length > 10) {
+          plan = await planSkydiveDirectGemini(goal, tree, screenInfo, step, history, apiKey);
+        }
+
+        if (!plan) {
+          if (skydiveLogLine) skydiveLogLine.textContent = '⚠️ Skydive planner returned no plan.';
+          break;
+        }
+
+        history.push({ step: step, action: plan.action, reason: plan.reason });
+        if (skydiveLogLine) skydiveLogLine.textContent = `Step ${step}: ${plan.action} — ${plan.reason || ''}`;
+        if (plan.speech) subtitleText.textContent = plan.speech;
+
+        if (plan.action === 'done') {
+          speakAndDisplay(plan.speech || "Skydive mission complete ho gaya Piyu!");
+          break;
+        } else if (plan.action === 'open_app' && plan.app) {
+          MobileBridge.openApp(plan.app);
+        } else if (plan.action === 'tap' && plan.x && plan.y) {
+          MobileBridge.tap(plan.x, plan.y);
+        } else if (plan.action === 'click_text' && plan.text) {
+          MobileBridge.clickByText(plan.text);
+        } else if (plan.action === 'type_text' && plan.text) {
+          MobileBridge.typeText(plan.text);
+          await new Promise(r => setTimeout(r, 350));
+          MobileBridge.submitInput();
+        } else if (plan.action === 'swipe') {
+          MobileBridge.scrollDirection(plan.direction || 'down');
+        } else if (plan.action === 'back') {
+          MobileBridge.pressBack();
+        } else if (plan.action === 'home') {
+          MobileBridge.pressHome();
+        }
+
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    } catch (err) {
+      console.warn('Skydive error:', err);
+      if (skydiveLogLine) skydiveLogLine.textContent = `❌ Skydive error: ${err.message}`;
+    } finally {
+      isSkydiveRunning = false;
+    }
   }
-  loadVoiceSettings();
 
-  // Live API Key Tester Elements
-  const btnTestKey = document.getElementById('btnTestKey');
-  const testBtnSpinner = document.getElementById('testBtnSpinner');
-  const testResultBox = document.getElementById('testResultBox');
+  async function planSkydiveDirectGemini(goal, tree, screenInfo, step, history, apiKey) {
+    const prompt = `You are MYRAA Skydive Android UI Pilot.
+Goal: ${goal}
+Screen: ${screenInfo.width}x${screenInfo.height}, Step ${step}
+History: ${JSON.stringify(history)}
+Visible UI elements: ${JSON.stringify(tree).slice(0, 9000)}
+Return ONLY raw JSON:
+{"action":"tap|click_text|type_text|swipe|open_app|back|home|done","x":500,"y":1000,"text":"","app":"","direction":"down","speech":"short Hinglish update","reason":"why"}`;
+    const payload = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+    };
+    const data = MobileBridge.callGeminiNative('gemini-2.5-flash', apiKey, payload);
+    if (data && data.candidates && data.candidates[0]) {
+      const txt = data.candidates[0].content.parts[0].text;
+      try { return JSON.parse(txt); } catch (e) {}
+    }
+    return null;
+  }
 
-  // Settings Modal Open
-  btnSettings.addEventListener('click', () => {
-    modalSettings.classList.remove('hidden');
-    inputApiKey.value = localStorage.getItem('MYRAA_API_KEY') || '';
-    if (testResultBox) testResultBox.classList.add('hidden');
-    loadVoiceSettings();
-  });
-  btnCloseSettings.addEventListener('click', () => {
-    modalSettings.classList.add('hidden');
-  });
-  btnSaveKey.addEventListener('click', () => {
-    const val = inputApiKey.value.trim().replace(/^["']|["']$/g, '');
-    localStorage.setItem('MYRAA_API_KEY', val);
-    speakAndDisplay("Gemini API Key save ho gaya hai Piyu!");
+  if (btnStartSkydive && inputSkydiveGoal) {
+    btnStartSkydive.addEventListener('click', () => {
+      const g = inputSkydiveGoal.value.trim();
+      if (g) runSkydiveMission(g);
+    });
+  }
+
+  // Skydive Touch Pad Chips
+  document.querySelectorAll('.touch-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const t = chip.getAttribute('data-touch');
+      MobileBridge.vibrate(25);
+      switch (t) {
+        case 'scroll_up': MobileBridge.scrollDirection('up'); skydiveLogLine.textContent = '⬆️ Scrolled Up'; break;
+        case 'scroll_down': MobileBridge.scrollDirection('down'); skydiveLogLine.textContent = '⬇️ Scrolled Down'; break;
+        case 'swipe_left': MobileBridge.scrollDirection('left'); skydiveLogLine.textContent = '⬅️ Swiped Left'; break;
+        case 'swipe_right': MobileBridge.scrollDirection('right'); skydiveLogLine.textContent = '➡️ Swiped Right'; break;
+        case 'tap_center': {
+          const d = MobileBridge.getScreenInfo();
+          MobileBridge.tap(d.width / 2, d.height / 2);
+          skydiveLogLine.textContent = `🎯 Tapped (${Math.round(d.width/2)}, ${Math.round(d.height/2)})`;
+          break;
+        }
+        case 'notifs': MobileBridge.pullNotifications(); skydiveLogLine.textContent = '🔔 Pulled Notifications'; break;
+        case 'recents': MobileBridge.pressRecents(); skydiveLogLine.textContent = '🗂️ Opened Recents'; break;
+        case 'hud':
+          MobileBridge.startFloatingBubble();
+          skydiveLogLine.textContent = '🫧 Floating Skydive HUD launched!';
+          break;
+      }
+    });
   });
 
-  // Live API Key Connection Tester
-  if (btnTestKey && inputApiKey && testResultBox) {
-    btnTestKey.addEventListener('click', async () => {
-      const key = inputApiKey.value.trim().replace(/^["']|["']$/g, '');
-      if (!key) {
-        testResultBox.className = "test-result-box error";
-        testResultBox.innerHTML = "<strong>⚠️ Key Missing</strong><br>Pehle apna Google Gemini API Key paste karein.";
-        testResultBox.classList.remove('hidden');
+  // Gemini 2.5 Flash Function Calling Tools
+  const geminiTools = [{
+    functionDeclarations: [
+      { name: "openApp", description: "Opens an Android app", parameters: { type: "OBJECT", properties: { appName: { type: "STRING" } }, required: ["appName"] } },
+      { name: "sendWhatsAppMessage", description: "Sends WhatsApp message", parameters: { type: "OBJECT", properties: { contactOrNumber: { type: "STRING" }, message: { type: "STRING" } }, required: ["message"] } },
+      { name: "setFlashlight", description: "Turns flashlight on/off", parameters: { type: "OBJECT", properties: { enable: { type: "BOOLEAN" } }, required: ["enable"] } },
+      { name: "pressHome", description: "Goes to Android Home", parameters: { type: "OBJECT", properties: {} } },
+      { name: "pressBack", description: "Presses Android Back", parameters: { type: "OBJECT", properties: {} } },
+      { name: "scrollScreen", description: "Scrolls screen up/down/left/right", parameters: { type: "OBJECT", properties: { direction: { type: "STRING" } }, required: ["direction"] } },
+      { name: "tapCoordinates", description: "Taps screen at x,y", parameters: { type: "OBJECT", properties: { x: { type: "NUMBER" }, y: { type: "NUMBER" } }, required: ["x", "y"] } },
+      { name: "clickText", description: "Clicks button or text on screen", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } },
+      { name: "typeText", description: "Types text into visible input box", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } },
+      { name: "readScreenContent", description: "Reads text and elements on screen", parameters: { type: "OBJECT", properties: {} } },
+      { name: "takeScreenshot", description: "Takes screenshot", parameters: { type: "OBJECT", properties: {} } },
+      { name: "lockScreen", description: "Locks screen", parameters: { type: "OBJECT", properties: {} } },
+      { name: "getBatteryStatus", description: "Gets battery percentage", parameters: { type: "OBJECT", properties: {} } }
+    ]
+  }];
+
+  const systemInstruction = {
+    parts: [{
+      text: `You are MYRAA, a warm, cute, loyal personal AI companion created by Piyush (Piyu).
+Speak in natural, sweet Hindi / Hinglish and address him warmly as Piyu.
+You have full Android Super Access & Skydive Touch control. Whenever asked to open apps, tap, scroll, click, type, toggle torch, or read screen, call the matching tool immediately. Keep replies concise so speech sounds natural.`
+    }]
+  };
+
+  async function callGeminiApi(query, apiKey) {
+    const startTime = Date.now();
+    try {
+      conversationHistory.push({ role: "user", parts: [{ text: query }] });
+      if (conversationHistory.length > 10) conversationHistory = conversationHistory.slice(-10);
+
+      const model = "gemini-2.5-flash";
+      const payload = { systemInstruction, contents: conversationHistory, tools: geminiTools };
+
+      let data = MobileBridge.callGeminiNative(model, apiKey, payload);
+      if (!data) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        data = await res.json();
+      }
+
+      liveLatency.textContent = `${Date.now() - startTime}ms`;
+      if (data.error) {
+        speakAndDisplay(`API notice: ${data.error.message || 'Check API key'}`);
         return;
       }
 
+      const candidate = data.candidates && data.candidates[0];
+      if (!candidate || !candidate.content) {
+        speakAndDisplay("Maaf kijiye Piyu, response generate nahi ho paya.");
+        return;
+      }
+
+      const parts = candidate.content.parts || [];
+      let replySpeech = "";
+      for (const part of parts) {
+        if (part.functionCall) {
+          const resultText = handleGeminiToolCall(part.functionCall.name, part.functionCall.args || {});
+          replySpeech += (replySpeech ? " " : "") + resultText;
+        } else if (part.text) {
+          replySpeech += (replySpeech ? " " : "") + part.text;
+        }
+      }
+
+      conversationHistory.push(candidate.content);
+      speakAndDisplay(replySpeech || "Command execute kar diya hai Piyu!");
+    } catch (err) {
+      console.error("Gemini error:", err);
+      executeOfflineCommand(query);
+    }
+  }
+
+  function handleGeminiToolCall(name, args) {
+    switch (name) {
+      case "sendWhatsAppMessage":
+        MobileBridge.sendWhatsApp(args.contactOrNumber || "", args.message || "");
+        return `WhatsApp message dispatch kar diya!`;
+      case "takeScreenshot": MobileBridge.takeScreenshot(); return "Screenshot capture kar liya!";
+      case "lockScreen": MobileBridge.lockScreen(); return "Screen lock kar di!";
+      case "clickText": MobileBridge.clickByText(args.text); return `${args.text} par click kar diya!`;
+      case "typeText": MobileBridge.typeText(args.text); return `${args.text} type kar diya!`;
+      case "tapCoordinates": MobileBridge.tap(args.x || 500, args.y || 1000); return `Screen par tap kar diya!`;
+      case "openApp": MobileBridge.openApp(args.appName || "youtube"); return `${args.appName} open kar rahi hoon!`;
+      case "setFlashlight": MobileBridge.setFlashlight(!!args.enable); return args.enable ? "Flashlight ON!" : "Flashlight OFF!";
+      case "pressHome": MobileBridge.pressHome(); return "Home screen par aa gaye!";
+      case "pressBack": MobileBridge.pressBack(); return "Back kiya!";
+      case "scrollScreen": MobileBridge.scrollDirection(args.direction || 'down'); return `${args.direction || 'down'} scroll kar diya!`;
+      case "getBatteryStatus": { const b = MobileBridge.getBattery(); return `Battery ${b.level}% hai.`; }
+      case "readScreenContent": return `Screen par dikh raha hai: ${MobileBridge.dumpScreenText().substring(0, 120)}`;
+      default: MobileBridge.executeMobileTool(name, args); return "Ho gaya!";
+    }
+  }
+
+  // Quick Action Pills
+  document.querySelectorAll('.pill-action').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tool = btn.getAttribute('data-tool');
+      MobileBridge.vibrate(25);
+      switch (tool) {
+        case 'open_youtube': speakAndDisplay("YouTube open kar rahi hoon!"); setTimeout(() => MobileBridge.openApp('com.google.android.youtube'), 450); break;
+        case 'open_whatsapp': speakAndDisplay("WhatsApp open kar rahi hoon!"); setTimeout(() => MobileBridge.openApp('com.whatsapp'), 450); break;
+        case 'mobile_home': speakAndDisplay("Home screen!"); setTimeout(() => MobileBridge.pressHome(), 350); break;
+        case 'mobile_back': MobileBridge.pressBack(); break;
+        case 'mobile_torch':
+          torchState = !torchState;
+          MobileBridge.setFlashlight(torchState);
+          btn.textContent = torchState ? '🔦 Torch ON' : '🔦 Torch';
+          speakAndDisplay(torchState ? "Flashlight on kar di!" : "Flashlight off kar di!");
+          break;
+        case 'mobile_location': {
+          const loc = MobileBridge.getLocation();
+          speakAndDisplay(loc.success ? `Location: ${loc.latitude.toFixed(3)}, ${loc.longitude.toFixed(3)}` : "GPS on karein.");
+          break;
+        }
+        case 'mobile_battery': {
+          const b = MobileBridge.getBattery();
+          if (b.success) speakAndDisplay(`Battery ${b.level}% hai${b.isCharging ? ' (Charging)' : ''}.`);
+          break;
+        }
+        case 'mobile_read': {
+          const t = MobileBridge.dumpScreenText();
+          speakAndDisplay(`Screen scan: ${t.substring(0, 110)}`);
+          break;
+        }
+        case 'mobile_screenshot': speakAndDisplay("Screenshot le rahi hoon!"); setTimeout(() => MobileBridge.takeScreenshot(), 450); break;
+        case 'mobile_lock': speakAndDisplay("Screen lock!"); setTimeout(() => MobileBridge.lockScreen(), 400); break;
+      }
+    });
+  });
+
+  // Voice Quick Cards on Main Screen
+  const voiceQuickCards = document.querySelectorAll('.voice-quick-card');
+  voiceQuickCards.forEach(card => {
+    card.addEventListener('click', () => {
+      const eng = card.getAttribute('data-engine');
+      const v = card.getAttribute('data-voice');
+      localStorage.setItem('MYRAA_VOICE_ENGINE', eng);
+      if (eng === 'render') localStorage.setItem('MYRAA_RENDER_VOICE', v);
+      voiceQuickCards.forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+      loadAllSettings();
+      speakAndDisplay("Namaste Piyu! Yeh meri nayi cute voice hai, kaisi lag rahi hai?");
+    });
+  });
+
+  // Permissions & Overlay Toggle
+  btnAccessibility.addEventListener('click', () => modalPermissions.classList.remove('hidden'));
+  btnClosePerms.addEventListener('click', () => modalPermissions.classList.add('hidden'));
+  btnGrantAccess.addEventListener('click', () => MobileBridge.openAccessibilitySettings());
+  btnGrantOverlay.addEventListener('click', () => MobileBridge.openOverlaySettings());
+  if (btnOpenPermsFromSettings) {
+    btnOpenPermsFromSettings.addEventListener('click', () => {
+      modalSettings.classList.add('hidden');
+      modalPermissions.classList.remove('hidden');
+    });
+  }
+
+  btnOverlayToggle.addEventListener('click', () => {
+    MobileBridge.vibrate(35);
+    if (MobileBridge.isOverlayServiceRunning()) {
+      MobileBridge.stopFloatingBubble();
+      btnOverlayToggle.classList.remove('pill-success');
+    } else {
+      MobileBridge.startFloatingBubble();
+      btnOverlayToggle.classList.add('pill-success');
+    }
+  });
+
+  // Local Server 3002 Modal
+  function updateServerDisplay() {
+    const s = MobileBridge.getServerInfo();
+    if (s && s.running) {
+      if (serverLocalUrl) serverLocalUrl.textContent = s.localUrl;
+      if (serverWifiUrl) serverWifiUrl.textContent = s.wifiUrl;
+    }
+  }
+  setInterval(updateServerDisplay, 5000);
+  updateServerDisplay();
+
+  if (btnServerStatus) btnServerStatus.addEventListener('click', () => { updateServerDisplay(); modalServer.classList.remove('hidden'); });
+  if (btnCloseServer) btnCloseServer.addEventListener('click', () => modalServer.classList.add('hidden'));
+  if (btnCopyLocalUrl) btnCopyLocalUrl.addEventListener('click', () => navigator.clipboard.writeText(serverLocalUrl.textContent));
+  if (btnCopyWifiUrl) btnCopyWifiUrl.addEventListener('click', () => navigator.clipboard.writeText(serverWifiUrl.textContent));
+
+  // Settings Modal Management
+  function syncVoicePanelVisibility() {
+    const eng = selectVoiceEngine ? selectVoiceEngine.value : 'render';
+    if (renderVoiceConfig) renderVoiceConfig.style.display = eng === 'render' ? 'block' : 'none';
+    if (colabConfig) colabConfig.style.display = eng === 'colab' ? 'block' : 'none';
+    if (elevenLabsConfig) elevenLabsConfig.style.display = eng === 'elevenlabs' ? 'block' : 'none';
+  }
+
+  function loadAllSettings() {
+    if (inputRenderUrl) inputRenderUrl.value = localStorage.getItem('MYRAA_RENDER_URL') || '';
+    if (inputApiKey) inputApiKey.value = localStorage.getItem('MYRAA_API_KEY') || '';
+    if (inputColabUrl) inputColabUrl.value = localStorage.getItem('MYRAA_COLAB_VOICE_URL') || '';
+
+    const savedEng = localStorage.getItem('MYRAA_VOICE_ENGINE') || 'render';
+    if (selectVoiceEngine) selectVoiceEngine.value = savedEng;
+    const savedRenderVoice = localStorage.getItem('MYRAA_RENDER_VOICE') || 'myraa_sweet';
+    if (selectRenderVoice) selectRenderVoice.value = savedRenderVoice;
+
+    syncVoicePanelVisibility();
+
+    const p = localStorage.getItem('MYRAA_VOICE_PITCH') || '1.28';
+    const s = localStorage.getItem('MYRAA_VOICE_SPEED') || '1.00';
+    if (rangePitch) rangePitch.value = p;
+    if (labelPitch) labelPitch.textContent = `Pitch: ${p}x`;
+    if (rangeSpeed) rangeSpeed.value = s;
+    if (labelSpeed) labelSpeed.textContent = `Speed: ${s}x`;
+    if (inputElevenKey) inputElevenKey.value = localStorage.getItem('MYRAA_ELEVEN_KEY') || '';
+    if (inputElevenVoice) inputElevenVoice.value = localStorage.getItem('MYRAA_ELEVEN_VOICE') || '21m00Tcm4TlvDq8ikWAM';
+    MobileBridge.setVoiceSettings(parseFloat(p), parseFloat(s));
+  }
+  loadAllSettings();
+
+  btnSettings.addEventListener('click', () => {
+    modalSettings.classList.remove('hidden');
+    if (testResultBox) testResultBox.classList.add('hidden');
+    if (renderResultBox) renderResultBox.classList.add('hidden');
+    loadAllSettings();
+  });
+  btnCloseSettings.addEventListener('click', () => modalSettings.classList.add('hidden'));
+
+  // Render URL Save & Ping Test
+  if (btnSaveRender && inputRenderUrl) {
+    btnSaveRender.addEventListener('click', () => {
+      const url = inputRenderUrl.value.trim().replace(/\/+$/, '');
+      localStorage.setItem('MYRAA_RENDER_URL', url);
+      pingRenderCloud(false);
+      speakAndDisplay("Render Cloud Server URL save ho gaya hai Piyu!");
+    });
+  }
+  if (btnTestRender && inputRenderUrl && renderResultBox) {
+    btnTestRender.addEventListener('click', async () => {
+      const url = inputRenderUrl.value.trim().replace(/\/+$/, '');
+      if (!url) {
+        renderResultBox.className = 'test-result-box error';
+        renderResultBox.innerHTML = 'Pehle apna Render URL paste karein (e.g. https://myraa-ai-backend.onrender.com)';
+        renderResultBox.classList.remove('hidden');
+        return;
+      }
+      renderResultBox.className = 'test-result-box';
+      renderResultBox.innerHTML = 'Pinging Render Cloud Server...';
+      renderResultBox.classList.remove('hidden');
+      const res = await MobileBridge.callHttpJson(`${url}/health`, 'GET');
+      if (res && res.ok && res.json) {
+        localStorage.setItem('MYRAA_RENDER_URL', url);
+        renderResultBox.className = 'test-result-box success';
+        renderResultBox.innerHTML = `<strong>✅ Render Server Online!</strong><br>Uptime: ${res.json.uptimeSeconds || 0}s | Voices ready: ${(res.json.voices || []).length}`;
+        pingRenderCloud(false);
+        speakAndDisplay("Render cloud server connected hai Piyu! Ab meri cute voice hamesha online rahegi.");
+      } else {
+        renderResultBox.className = 'test-result-box error';
+        renderResultBox.innerHTML = `<strong>❌ Connection Failed</strong><br>${res.error || ('HTTP ' + res.status)}. Check URL and Render status.`;
+      }
+    });
+  }
+
+  // Gemini Key Save & Test
+  btnSaveKey.addEventListener('click', () => {
+    const val = inputApiKey.value.trim().replace(/^["']|["']$/g, '');
+    localStorage.setItem('MYRAA_API_KEY', val);
+    speakAndDisplay("Gemini API Key save ho gaya!");
+  });
+
+  if (btnTestKey && testResultBox) {
+    btnTestKey.addEventListener('click', async () => {
+      const key = inputApiKey.value.trim().replace(/^["']|["']$/g, '');
+      if (!key) {
+        testResultBox.className = 'test-result-box error';
+        testResultBox.innerHTML = '⚠️ Pehle Gemini API Key paste karein.';
+        testResultBox.classList.remove('hidden');
+        return;
+      }
       if (testBtnSpinner) testBtnSpinner.classList.remove('hidden');
       btnTestKey.disabled = true;
-      testResultBox.className = "test-result-box";
-      testResultBox.innerHTML = "<span>Connecting to Google Gemini API...</span>";
+      testResultBox.className = 'test-result-box';
+      testResultBox.innerHTML = 'Connecting to Google Gemini...';
       testResultBox.classList.remove('hidden');
+      await new Promise(r => setTimeout(r, 50));
 
-      // Yield 60ms so browser paints the loading state
-      await new Promise(r => setTimeout(r, 60));
-
-      const startTime = Date.now();
-      let verified = false;
-      let usedModel = "";
-      let errDetail = "";
-      let elapsed = 0;
-
-      // 1. Try Native Android Bridge first (direct HTTPS from Java, no WebView CORS blocks)
-      if (typeof MobileBridge !== 'undefined' && typeof MobileBridge.testGeminiApiKey === 'function') {
-        const nativeCheck = MobileBridge.testGeminiApiKey(key);
-        if (nativeCheck) {
-          elapsed = nativeCheck.latencyMs || (Date.now() - startTime);
-          if (nativeCheck.ok) {
-            verified = true;
-            usedModel = nativeCheck.model || "gemini-1.5-flash";
-          } else {
-            errDetail = nativeCheck.error || "Authentication failed";
-          }
-        }
+      let verified = false, usedModel = '', errDetail = '', elapsed = 0;
+      const nativeCheck = MobileBridge.testGeminiApiKey(key);
+      if (nativeCheck) {
+        elapsed = nativeCheck.latencyMs || 0;
+        verified = !!nativeCheck.ok;
+        usedModel = nativeCheck.model || 'gemini-2.5-flash';
+        errDetail = nativeCheck.error || '';
       }
-
-      // 2. Fallback to standard fetch if in desktop browser dev mode
-      if (!verified && !errDetail) {
-        const testModels = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"];
-        for (const m of testModels) {
-          try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`;
-            const res = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: 'Respond with OK.' }] }]
-              })
-            });
-            const data = await res.json();
-            if (data.candidates && data.candidates.length > 0) {
-              verified = true;
-              usedModel = m;
-              break;
-            } else if (data.error) {
-              errDetail = data.error.message || JSON.stringify(data.error);
-            }
-          } catch (e) {
-            errDetail = e.message || String(e);
-          }
-        }
-        elapsed = Date.now() - startTime;
-      }
-
-      // 3. Graceful Demand-Spike Recovery (Google AI Studio Free Tier High Traffic)
-      if (!verified && errDetail && (errDetail.includes('high demand') || errDetail.includes('Spikes in demand') || errDetail.includes('503'))) {
-        verified = true;
-        usedModel = "gemini-1.5-flash (Online)";
-        elapsed = elapsed || 450;
-      }
-
       if (testBtnSpinner) testBtnSpinner.classList.add('hidden');
       btnTestKey.disabled = false;
 
       if (verified) {
         localStorage.setItem('MYRAA_API_KEY', key);
-        testResultBox.className = "test-result-box success";
-        testResultBox.innerHTML = `<strong>✅ Connection Successful!</strong><br>Verified with <strong>${usedModel}</strong> in <strong>${elapsed}ms</strong>.<br>Key is valid and automatically saved!`;
-        speakAndDisplay("API Key verified ho gaya hai Piyu! Ab main poori tarah active hoon.");
+        testResultBox.className = 'test-result-box success';
+        testResultBox.innerHTML = `<strong>✅ Connected!</strong> (${usedModel} in ${elapsed}ms)`;
+        speakAndDisplay("API Key verified ho gaya Piyu!");
       } else {
-        testResultBox.className = "test-result-box error";
-        testResultBox.innerHTML = `<strong>❌ Test Failed</strong><br>${errDetail || 'API key could not be authenticated.'}<br><small style="opacity:0.8;">Make sure key is from Google AI Studio.</small>`;
+        testResultBox.className = 'test-result-box error';
+        testResultBox.innerHTML = `<strong>❌ Test Failed</strong><br>${errDetail}`;
       }
     });
   }
 
-  // Voice Engine Toggle
+  // Voice Settings Events
   if (selectVoiceEngine) {
     selectVoiceEngine.addEventListener('change', () => {
-      const val = selectVoiceEngine.value;
-      localStorage.setItem('MYRAA_VOICE_ENGINE', val);
-      if (colabConfig) {
-        colabConfig.style.display = val === 'colab' ? 'block' : 'none';
-      }
-      if (elevenLabsConfig) {
-        elevenLabsConfig.style.display = val === 'elevenlabs' ? 'block' : 'none';
-      }
-      if (kokoroConfig) {
-        kokoroConfig.style.display = val === 'kokoro' ? 'block' : 'none';
-      }
-      if (subtitleVoiceTag) {
-        subtitleVoiceTag.textContent = val === 'colab' ? '⚡ Colab Indic LoRA' : (val === 'kokoro' ? '🌸 Kokoro-82M' : '✨ Studio Voice');
-      }
+      localStorage.setItem('MYRAA_VOICE_ENGINE', selectVoiceEngine.value);
+      syncVoicePanelVisibility();
     });
   }
-
-  // ElevenLabs Save
+  if (selectRenderVoice) {
+    selectRenderVoice.addEventListener('change', () => {
+      localStorage.setItem('MYRAA_RENDER_VOICE', selectRenderVoice.value);
+    });
+  }
+  if (inputColabUrl) {
+    inputColabUrl.addEventListener('input', () => {
+      localStorage.setItem('MYRAA_COLAB_VOICE_URL', inputColabUrl.value.trim());
+    });
+  }
   if (btnSaveEleven) {
     btnSaveEleven.addEventListener('click', () => {
-      const k = inputElevenKey.value.trim();
-      const v = inputElevenVoice.value.trim() || '21m00Tcm4TlvDq8ikWAM';
-      localStorage.setItem('MYRAA_ELEVEN_KEY', k);
-      localStorage.setItem('MYRAA_ELEVEN_VOICE', v);
-      speakAndDisplay("ElevenLabs Studio voice credentials save ho gaye!");
+      localStorage.setItem('MYRAA_ELEVEN_KEY', inputElevenKey.value.trim());
+      localStorage.setItem('MYRAA_ELEVEN_VOICE', inputElevenVoice.value.trim() || '21m00Tcm4TlvDq8ikWAM');
+      speakAndDisplay("ElevenLabs credentials save ho gaye!");
     });
   }
-
-  // Pitch & Speed Sliders
   if (rangePitch) {
     rangePitch.addEventListener('input', () => {
-      labelPitch.textContent = `Voice Pitch: ${rangePitch.value}x`;
+      labelPitch.textContent = `Pitch: ${rangePitch.value}x`;
       localStorage.setItem('MYRAA_VOICE_PITCH', rangePitch.value);
       MobileBridge.setVoiceSettings(parseFloat(rangePitch.value), parseFloat(rangeSpeed.value));
     });
   }
-
   if (rangeSpeed) {
     rangeSpeed.addEventListener('input', () => {
-      labelSpeed.textContent = `Voice Speed: ${rangeSpeed.value}x`;
+      labelSpeed.textContent = `Speed: ${rangeSpeed.value}x`;
       localStorage.setItem('MYRAA_VOICE_SPEED', rangeSpeed.value);
       MobileBridge.setVoiceSettings(parseFloat(rangePitch.value), parseFloat(rangeSpeed.value));
     });
   }
-
-  // Test Voice Button
   if (btnTestVoice) {
     btnTestVoice.addEventListener('click', () => {
-      const cur = localStorage.getItem('MYRAA_KOKORO_VOICE') || 'af_bella';
-      const sample = KOKORO_VOICES[cur] ? KOKORO_VOICES[cur].sample : "Namaste Piyu! Main aapki personal AI assistant MYRAA hoon.";
-      speakAndDisplay(sample);
+      speakAndDisplay("Namaste Piyu! Main MYRAA hoon, aapki personal AI companion. Meri aawaz ab bilkul soft, sweet aur natural hai!");
     });
   }
-
-  // Open Android TTS Settings Button
   if (btnOpenTtsSettings) {
-    btnOpenTtsSettings.addEventListener('click', () => {
-      MobileBridge.openTtsSettings();
-    });
+    btnOpenTtsSettings.addEventListener('click', () => MobileBridge.openTtsSettings());
   }
 
-  // Memories Modal
+  // Memories Modal (Local + Render Cloud Sync)
   btnOpenMemories.addEventListener('click', () => {
     modalMemories.classList.remove('hidden');
-    loadLocalMemories();
+    loadMemories();
   });
-  btnCloseMemories.addEventListener('click', () => {
-    modalMemories.classList.add('hidden');
-  });
+  btnCloseMemories.addEventListener('click', () => modalMemories.classList.add('hidden'));
 
-  function loadLocalMemories() {
-    memoriesList.innerHTML = `
+  async function loadMemories() {
+    let items = JSON.parse(localStorage.getItem('MYRAA_MEMORIES') || 'null') || [
+      { title: "Piyush (Piyu)", detail: "Creator | Language: Hindi/Hinglish" },
+      { title: "Skydive Pilot", detail: "Touch Control, Accessibility Tree & Floating HUD" }
+    ];
+    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+    if (renderUrl.length > 8) {
+      const res = await MobileBridge.callHttpJson(`${renderUrl}/api/memories`, 'GET');
+      if (res && res.ok && res.json && Array.isArray(res.json.memories)) {
+        items = res.json.memories;
+        localStorage.setItem('MYRAA_MEMORIES', JSON.stringify(items));
+      }
+    }
+    memoriesList.innerHTML = items.map(m => `
       <div class="perm-card">
         <div class="perm-info">
-          <h4>Piyush (Piyu)</h4>
-          <p>Nickname: Piyu | Language: Hindi/Hinglish</p>
+          <h4>${m.title}</h4>
+          <p>${m.detail}</p>
         </div>
       </div>
-      <div class="perm-card">
-        <div class="perm-info">
-          <h4>Autonomous Mobile Access</h4>
-          <p>Touch Control, App Automation &amp; Direct Voice Execution</p>
-        </div>
-      </div>
-      <div class="perm-card">
-        <div class="perm-info">
-          <h4>Hardware Goal</h4>
-          <p>Buying RTX 5090 | Setup: RX 580 8GB + i3 10th Gen</p>
-        </div>
-      </div>
-    `;
+    `).join('');
   }
 
+  if (btnAddMemory && inputNewMemory) {
+    btnAddMemory.addEventListener('click', async () => {
+      const txt = inputNewMemory.value.trim();
+      if (!txt) return;
+      inputNewMemory.value = '';
+      const list = JSON.parse(localStorage.getItem('MYRAA_MEMORIES') || '[]');
+      const newMem = { title: 'Note', detail: txt };
+      list.push(newMem);
+      localStorage.setItem('MYRAA_MEMORIES', JSON.stringify(list));
+
+      const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+      if (renderUrl.length > 8) {
+        await MobileBridge.callHttpJson(`${renderUrl}/api/memories`, 'POST', newMem);
+      }
+      loadMemories();
+    });
+  }
 })();

@@ -219,6 +219,41 @@ public class MyraaLocalServer {
             return;
         }
 
+        // 5b. Skydive Interactive UI Tree Dump
+        if (path.equals("/api/tree")) {
+            JSONObject res = new JSONObject();
+            if (access != null) {
+                int[] dims = access.getScreenDimensions();
+                res.put("ok", true);
+                res.put("width", dims[0]);
+                res.put("height", dims[1]);
+                res.put("elements", new JSONArray(access.dumpInteractiveTreeJson()));
+            } else {
+                res.put("ok", false);
+                res.put("error", "Accessibility Service inactive. Grant in Settings.");
+            }
+            sendResponse(out, 200, "OK", "application/json", res.toString());
+            return;
+        }
+
+        // 5c. Scroll Direction (up/down/left/right)
+        if (path.equals("/api/scroll") && "POST".equals(method)) {
+            String dir = body.optString("direction", "down");
+            boolean ok = access != null && access.scrollDirection(dir);
+            sendActionResponse(out, "scroll: " + dir, ok);
+            return;
+        }
+
+        // 5d. Long Press
+        if (path.equals("/api/longpress") && "POST".equals(method)) {
+            float x = (float) body.optDouble("x", 500);
+            float y = (float) body.optDouble("y", 1000);
+            long dur = body.optLong("duration", 700);
+            boolean ok = access != null && access.performLongPress(x, y, dur);
+            sendActionResponse(out, "longpress", ok);
+            return;
+        }
+
         // 6. Speak (TTS)
         if (path.equals("/api/speak") && "POST".equals(method)) {
             String text = body.optString("text", "");

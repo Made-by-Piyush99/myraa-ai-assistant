@@ -1,16 +1,169 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/bubbleRoot"
-    android:layout_width="64dp"
-    android:layout_height="64dp"
-    android:background="@drawable/ic_myraa_bubble">
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
 
-    <ImageView
-        android:id="@+id/bubbleIcon"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_gravity="center"
-        android:contentDescription="@string/app_name"
-        android:src="@android:drawable/ic_btn_speak_now" />
+    <!-- Floating Draggable Skydive Orb -->
+    <FrameLayout
+        android:id="@+id/bubbleOrb"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:background="@drawable/ic_myraa_bubble"
+        android:elevation="8dp">
+
+        <ImageView
+            android:id="@+id/bubbleIcon"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/app_name"
+            android:src="@android:drawable/ic_btn_speak_now" />
+    </FrameLayout>
+
+    <!-- Expandable Skydive Quick-Dive Control HUD -->
+    <LinearLayout
+        android:id="@+id/skydivePanel"
+        android:layout_width="250dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#E60B0B16"
+        android:padding="12dp"
+        android:visibility="gone"
+        android:elevation="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="🪂 MYRAA SKYDIVE HUD"
+                android:textColor="#C084FC"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnCloseHud"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="#94A3B8"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/hudStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ready to dive into any app screen"
+            android:textColor="#CBD5E1"
+            android:textSize="11sp"
+            android:paddingBottom="8dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp">
+
+            <Button
+                android:id="@+id/btnHudVoice"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_weight="1"
+                android:text="🎙️ Voice"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#8B5CF6"
+                android:textSize="11sp"
+                android:layout_marginEnd="4dp" />
+
+            <Button
+                android:id="@+id/btnHudRead"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_weight="1"
+                android:text="👁️ Scan"
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#0EA5E9"
+                android:textSize="11sp"
+                android:layout_marginStart="4dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="6dp">
+
+            <Button
+                android:id="@+id/btnHudScrollUp"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="⬆️ Up"
+                android:textColor="#E2E8F0"
+                android:backgroundTint="#1E293B"
+                android:textSize="11sp"
+                android:layout_marginEnd="3dp" />
+
+            <Button
+                android:id="@+id/btnHudScrollDown"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="⬇️ Down"
+                android:textColor="#E2E8F0"
+                android:backgroundTint="#1E293B"
+                android:textSize="11sp"
+                android:layout_marginStart="3dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnHudBack"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="◀️ Back"
+                android:textColor="#E2E8F0"
+                android:backgroundTint="#1E293B"
+                android:textSize="10sp"
+                android:layout_marginEnd="3dp" />
+
+            <Button
+                android:id="@+id/btnHudHome"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="🏠 Home"
+                android:textColor="#E2E8F0"
+                android:backgroundTint="#1E293B"
+                android:textSize="10sp"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp" />
+
+            <Button
+                android:id="@+id/btnHudShot"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="📸 Shot"
+                android:textColor="#E2E8F0"
+                android:backgroundTint="#1E293B"
+                android:textSize="10sp"
+                android:layout_marginStart="3dp" />
+        </LinearLayout>
+    </LinearLayout>
 
 </FrameLayout>
