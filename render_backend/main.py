@@ -12,7 +12,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import edge_tts
-from gtts import gTTS
+try:
+    from gtts import gTTS
+except ImportError:
+    gTTS = None
 import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -291,6 +294,8 @@ async def try_gemini_aoede_tts(text: str, api_key: str) -> Optional[bytes]:
 
 
 def synthesize_gtts_mp3(text: str) -> bytes:
+    if gTTS is None:
+        raise RuntimeError("gTTS not installed")
     is_hindi = bool(re.search(r"[\u0900-\u097F]", text)) or bool(
         re.search(r"\b(hai|hoon|kya|karo|aap|main|aur|se|me|ko|ki|ka|nahi|haan|thik|namaste|piyu)\b", text, re.I)
     )
@@ -323,7 +328,7 @@ async def synthesize_best_audio(
     return mp3_fallback, "audio/mpeg", "gtts-co-in"
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def home_dashboard():
     uptime = int(time.time() - START_TIME)
     return f"""
@@ -378,9 +383,9 @@ async def home_dashboard():
     """
 
 
-@app.get("/health")
-@app.get("/ping")
-@app.get("/api/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
+@app.api_route("/ping", methods=["GET", "HEAD"])
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health():
     app_state["requests_served"] = app_state.get("requests_served", 0) + 1
     return {
