@@ -1,14 +1,18 @@
 import asyncio
+import base64
+import io
 import json
 import logging
 import os
 import re
+import struct
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import edge_tts
+from gtts import gTTS
 import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -158,6 +162,7 @@ class SpeakRequest(BaseModel):
     rate: Optional[str] = None
     lang: Optional[str] = "hi"
     use_colab: Optional[bool] = None
+    apiKey: Optional[str] = None
 
 
 class ConfigUpdateRequest(BaseModel):
@@ -245,6 +250,77 @@ async def try_colab_tts(text: str, lang: str = "hi") -> Optional[bytes]:
     except Exception as exc:
         logger.info("Colab TTS unavailable, using Edge Neural fallback: %s", exc)
     return None
+
+
+def wrap_pcm_wav(pcm: bytes, sample_rate: int = 24000) -> bytes:
+    header = struct.pack(
+        "<4sI4s4sIHHIIHH4sI",
+        b"RIFF", 36 + len(pcm), b"WAVE",
+        b"fmt ", 16, 1, 1, sample_rate, sample_rate * 2, 2, 16,
+        b"data", len(pcm),
+    )
+    return header + pcm
+
+
+async def try_gemini_aoede_tts(text: str, api_key: str) -> Optional[bytes]:
+    if not api_key:
+        return None
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={api_key}"
+    payload = {
+        "contents": [{"parts": [{"text": f"Speak warmly, softly, and cutely like a friendly AI companion: {text}"}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Aoede"}}},
+        },
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            res = await client.post(url, json=payload)
+            if res.status_code == 200:
+                data = res.json()
+                parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                for part in parts:
+                    inline = part.get("inlineData")
+                    if inline and inline.get("data"):
+                        raw = base64.b64decode(inline["data"])
+                        mime = (inline.get("mimeType") or "").lower()
+                        return wrap_pcm_wav(raw) if ("pcm" in mime or "l16" in mime or "wav" not in mime) else raw
+    except Exception as exc:
+        logger.warning("Gemini Aoede fallback failed: %s", exc)
+    return None
+
+
+def synthesize_gtts_mp3(text: str) -> bytes:
+    is_hindi = bool(re.search(r"[\u0900-\u097F]", text)) or bool(
+        re.search(r"\b(hai|hoon|kya|karo|aap|main|aur|se|me|ko|ki|ka|nahi|haan|thik|namaste|piyu)\b", text, re.I)
+    )
+    buf = io.BytesIO()
+    tts = gTTS(text=text, lang="hi" if is_hindi else "en", tld="co.in", slow=False)
+    tts.write_to_fp(buf)
+    return buf.getvalue()
+
+
+async def synthesize_best_audio(
+    text: str,
+    voice_key: str = "myraa_sweet",
+    pitch: Optional[str] = None,
+    rate: Optional[str] = None,
+    api_key: Optional[str] = None,
+) -> Tuple[bytes, str, str]:
+    try:
+        mp3 = await synthesize_edge_mp3(text, voice_key, pitch, rate)
+        return mp3, "audio/mpeg", "edge-tts"
+    except Exception as edge_err:
+        logger.warning("Edge TTS failed (%s), trying fallback engines...", edge_err)
+
+    key = (api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
+    if key:
+        wav = await try_gemini_aoede_tts(text, key)
+        if wav:
+            return wav, "audio/wav", "gemini-aoede"
+
+    mp3_fallback = await asyncio.to_thread(synthesize_gtts_mp3, text)
+    return mp3_fallback, "audio/mpeg", "gtts-co-in"
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -340,13 +416,15 @@ async def speak_post(req: SpeakRequest):
 
     try:
         voice_id = req.voice or app_state.get("default_voice", "myraa_sweet")
-        mp3_bytes = await synthesize_edge_mp3(cleaned, voice_id, req.pitch, req.rate)
+        audio_bytes, media_type, engine_used = await synthesize_best_audio(
+            cleaned, voice_id, req.pitch, req.rate, req.apiKey
+        )
         app_state["tts_generated"] = app_state.get("tts_generated", 0) + 1
         save_state(app_state)
         return Response(
-            content=mp3_bytes,
-            media_type="audio/mpeg",
-            headers={"Cache-Control": "no-store"},
+            content=audio_bytes,
+            media_type=media_type,
+            headers={"Cache-Control": "no-store", "X-MYRAA-Voice-Engine": engine_used},
         )
     except Exception as exc:
         logger.exception("TTS synthesis failed")
@@ -361,9 +439,9 @@ async def speak_get(
     rate: Optional[str] = Query(None),
 ):
     cleaned = clean_speech_text(text)
-    mp3_bytes = await synthesize_edge_mp3(cleaned, voice, pitch, rate)
+    audio_bytes, media_type, engine_used = await synthesize_best_audio(cleaned, voice, pitch, rate)
     app_state["tts_generated"] = app_state.get("tts_generated", 0) + 1
-    return Response(content=mp3_bytes, media_type="audio/mpeg")
+    return Response(content=audio_bytes, media_type=media_type, headers={"X-MYRAA-Voice-Engine": engine_used})
 
 
 @app.get("/api/config")

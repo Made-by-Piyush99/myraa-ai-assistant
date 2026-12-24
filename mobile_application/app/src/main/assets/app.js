@@ -251,9 +251,11 @@
   setInterval(updateServiceStatus, 2500);
   updateServiceStatus();
 
+  const DEFAULT_RENDER_URL = 'https://myraa-ai-assistant-bfc8.onrender.com';
+
   // Render Always-On Cloud Heartbeat & Keep-Alive Ping
   async function pingRenderCloud(silent) {
-    const url = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+    const url = (localStorage.getItem('MYRAA_RENDER_URL') || DEFAULT_RENDER_URL).trim().replace(/\/+$/, '');
     if (!url || url.length < 8) {
       if (cloudIcon) cloudIcon.textContent = '☁️';
       if (cloudLabel) cloudLabel.textContent = 'Set Cloud';
@@ -393,7 +395,7 @@
     if (executeOfflineCommand(query)) return;
 
     const apiKey = (localStorage.getItem('MYRAA_API_KEY') || '').trim();
-    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || DEFAULT_RENDER_URL).trim().replace(/\/+$/, '');
 
     if (apiKey.length > 10) {
       await callGeminiApi(query, apiKey);
@@ -525,7 +527,7 @@
     }
 
     const apiKey = (localStorage.getItem('MYRAA_API_KEY') || '').trim();
-    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || DEFAULT_RENDER_URL).trim().replace(/\/+$/, '');
     if (apiKey.length < 10 && renderUrl.length < 8) {
       speakAndDisplay("Skydive AI Pilot ke liye Settings me Gemini API Key ya Render Backend URL add karein!");
       return;
@@ -853,7 +855,7 @@ You have full Android Super Access & Skydive Touch control. Whenever asked to op
   }
 
   function loadAllSettings() {
-    if (inputRenderUrl) inputRenderUrl.value = localStorage.getItem('MYRAA_RENDER_URL') || '';
+    if (inputRenderUrl) inputRenderUrl.value = localStorage.getItem('MYRAA_RENDER_URL') || DEFAULT_RENDER_URL;
     if (inputApiKey) inputApiKey.value = localStorage.getItem('MYRAA_API_KEY') || '';
     if (inputColabUrl) inputColabUrl.value = localStorage.getItem('MYRAA_COLAB_VOICE_URL') || '';
 
@@ -1024,7 +1026,7 @@ You have full Android Super Access & Skydive Touch control. Whenever asked to op
       { title: "Piyush (Piyu)", detail: "Creator | Language: Hindi/Hinglish" },
       { title: "Skydive Pilot", detail: "Touch Control, Accessibility Tree & Floating HUD" }
     ];
-    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+    const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || DEFAULT_RENDER_URL).trim().replace(/\/+$/, '');
     if (renderUrl.length > 8) {
       const res = await MobileBridge.callHttpJson(`${renderUrl}/api/memories`, 'GET');
       if (res && res.ok && res.json && Array.isArray(res.json.memories)) {
@@ -1052,7 +1054,7 @@ You have full Android Super Access & Skydive Touch control. Whenever asked to op
       list.push(newMem);
       localStorage.setItem('MYRAA_MEMORIES', JSON.stringify(list));
 
-      const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || '').trim().replace(/\/+$/, '');
+      const renderUrl = (localStorage.getItem('MYRAA_RENDER_URL') || DEFAULT_RENDER_URL).trim().replace(/\/+$/, '');
       if (renderUrl.length > 8) {
         await MobileBridge.callHttpJson(`${renderUrl}/api/memories`, 'POST', newMem);
       }
